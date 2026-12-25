@@ -150,6 +150,37 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await a.waitForSelector("text=Dernières manches"); assert.equal(await a.textContent(".chiffres div:nth-child(1) dd"), "1"); assert.equal(await a.textContent(".chiffres div:nth-child(4) dd"), score); await photo(a, "compte", true);
       await a.click("#deconnexion"); await a.waitForSelector("#pseudo"); await a.click("#compte"); await a.fill("#cPseudo", "Awa" + k); await a.fill("#cMdp", "mauvais"); if (await a.locator("#connexion").count() === 0) throw Error("connexion"); await a.click("#connexion .fort"); await a.waitForSelector("text=incorrect");
     },
+    // mini-bac à trois, avec un téléphone
+    async minibac() {
+      const MOTS = require("../banque/minibac/mots.json"), R = require("../public/minibac-regles.js");
+      const a = await ouvre("Awa"), b = await ouvre("Léo", 360, 780), c = await ouvre("Inès"), ps = [a, b, c];
+      const mots = (l, k) => R.COLONNES.map(([c]) => (MOTS[c] ? MOTS[c].filter((m) => /^[a-zà-ÿ]+$/.test(m) && R.bonneLettre(c, m, l))[k] : c === "marque" ? l + "arque" + "xyz"[k] : `${l}ean Dupont${"xyz"[k]}`));
+      for (const p of ps) await p.click("#ongletBac"); await large(b, "accueil mini-bac"); await photo(a, "bac-accueil", true); await photo(b, "bac-accueil-mobile", true);
+      await a.click('[data-ouverte="true"]'); await a.click('[data-lettres="3"]'); await a.click("#bacCreer"); const code = await a.textContent(".code"); assert.match(code, /^[A-Z]{5}$/);
+      await b.click(`[data-code="${code}"]`); await c.click("#ongletQuiz"); await c.fill("#code", code); await c.click("#rejoindre button"); await a.waitForSelector("text=3 joueurs sur 10"); await b.waitForSelector("text=L'hôte règle la partie");
+      await a.click('[data-temps="120"]'); await b.waitForSelector("text=2 minutes au plus"); await large(b, "salle mini-bac"); await photo(a, "bac-salle", true);
+      await a.click("#bacLancer"); await b.waitForSelector(".tirage"); await photo(b, "bac-tirage");
+      for (let i = 1; i <= 3; i++) {
+        await Promise.all(ps.map((p) => p.waitForSelector("#bacForm"))); await a.waitForSelector(`text=Lettre ${i} sur 3`); const l = await a.textContent(".bacTete .lettre"), [x, y] = [mots(l, 0), mots(l, 1)];
+        if (i === 1) { await a.click("#bacFini"); await a.waitForSelector("text=/Il manque : .*prénom/"); await a.fill('[data-bac="4"]', "Zzz"); await a.press('[data-bac="4"]', "Tab"); await a.waitForSelector(`text=Doit commencer par ${l}`); }
+        // Léo donne les mêmes réponses qu'Awa, sauf deux ; Inès n'a écrit que deux mots quand le jeu s'arrête
+        for (let k = 0; k < 8; k++) await b.fill(`[data-bac="${k}"]`, k === 6 ? "Zorro" : k === 5 ? y[k] : x[k]);
+        await c.fill('[data-bac="0"]', y[0]); if (i === 1) { await a.waitForSelector("text=7/8"); await large(b, "jeu mini-bac"); await photo(b, "bac-jeu-mobile", true); }
+        for (let k = 0; k < 8; k++) { await a.fill(`[data-bac="${k}"]`, x[k]); if (i === 1 && k === 5) { assert.equal(await a.textContent("#bacManque"), ""); await photo(a, "bac-jeu"); } }
+        await c.fill('[data-bac="1"]', y[1]); // tapé juste avant l'arrêt : doit être compté
+        await a.press('[data-bac="7"]', "Enter"); await Promise.all(ps.map((p) => p.waitForSelector(".categories")));
+        await b.waitForSelector("text=Awa a fini en premier"); assert.equal(await c.locator(".categories li").count(), 24);
+        const pts = await a.$$eval(".categories section", (l) => l.map((s) => [...s.querySelectorAll("strong")].map((x) => x.textContent).join(""))); assert.deepEqual(pts, ["112", "112", "110", "110", "110", "220", "200", "110"]);
+        assert.equal(await c.locator('[data-conteste$="/0"]').count(), 0); // mot connu : pas contestable
+        if (i === 1) { assert.equal(await b.locator(".tete3 li:visible").count(), 3); await b.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Contestée par 1 joueur"); await photo(a, "bac-correction", true); await large(b, "correction mini-bac"); await photo(b, "bac-correction-mobile", true); await c.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Refusée par les joueurs"); }
+        for (const p of ps) await p.click("#bacPret");
+      }
+      await a.waitForSelector("text=Vous gagnez la partie"); await b.waitForSelector("text=Awa gagne la partie"); assert.equal(await b.locator(".feuille").count(), 3); assert.equal(await a.locator(".feuille tbody tr").count(), 9); await large(b, "feuilles"); await photo(a, "bac-fin", true); await photo(b, "bac-fin-mobile", true);
+      await a.click("#bacEncore"); await b.waitForSelector("text=L'hôte règle la partie"); await a.click("#bacLancer"); await b.waitForSelector("#bacForm");
+      // page rechargée : on quitte puis on revient avec le code ; le menu demande confirmation
+      await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#bacCreer"); await c.context().setOffline(true); await c.waitForTimeout(300); await c.context().setOffline(false);
+      await a.click("#logo"); await a.click("#partir"); await a.click("#ongletQuiz"); await a.waitForSelector("#jouer");
+    },
     // défi du jour, série, récompense, classement, face à face et contours
     async defi() {
       const a = await ouvre(""), b = await ouvre("", 390, 844), k = Date.now().toString(36).slice(-5);

@@ -68,12 +68,14 @@ const appuie = (nom, v) => document.querySelectorAll(`[data-${nom}]`).forEach((b
 /* ---------- accueil ---------- */
 const nomPropre = (s) => String(s ?? "").replace(/[\p{C}]/gu, "").trim().slice(0, 14);
 let vueActuelle = "";
+const identite = () => `${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}`;
+const rejoindre = `<section><h2>Rejoindre avec un code</h2><form id="rejoindre" class="rang"><input id="code" maxlength="5" placeholder="ABCD" aria-label="Code de la partie" autocomplete="off" autocapitalize="characters"><button class="bouton">Rejoindre</button></form></section>`;
 function accueil(erreur = "") {
   enJeu(false); vueActuelle = "accueil"; document.body.style.removeProperty("--fondJeu");
-  vue.innerHTML = `<div class="cadre haut"><h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
+  vue.innerHTML = `<div class="cadre haut">${Minibac.onglets(false)}<h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
   <section class="jour" id="jour" aria-label="Aujourd'hui" ${etat.comptes ? "" : "hidden"}></section>
   <div class="prepare"><section class="panneau">
-    ${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}
+    ${identite()}
     ${segments("Mode de jeu", "mode", MODES, moi.mode, "grille")}
     <p class="petit" id="aideMode"></p>
     <div class="champ" id="zoneFoule"><label for="foule">Nombre de joueurs, de ${MIN_FOULE} à ${MAX_FOULE}</label><div class="foule"><input type="range" id="foule" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}"><input type="number" id="fouleNb" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}" inputmode="numeric" aria-label="Nombre de joueurs"></div></div>
@@ -82,7 +84,7 @@ function accueil(erreur = "") {
     <button class="bouton fort" id="jouer" type="button"></button><p class="petit" id="record"></p><p class="erreur" id="erreur" role="alert">${esc(erreur)}</p>
   </section>${mosaique(moi.cats)}</div></div>
   <div class="cadre trois">
-    <section><h2>Rejoindre avec un code</h2><form id="rejoindre" class="rang"><input id="code" maxlength="4" placeholder="ABCD" aria-label="Code de la partie, 4 lettres" autocomplete="off" autocapitalize="characters"><button class="bouton">Rejoindre</button></form></section>
+    ${rejoindre}
     <section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section>
     <section><h2>Vos amis</h2><div id="amisAccueil"></div></section>
   </div>`;
@@ -163,7 +165,7 @@ async function compte() {
 }
 let invite = null;
 Reseau.ecoute((m) => {
-  if (m.t === "invite" && /^[A-Z]{4}$/.test(m.code)) { invite = m.code; $("#invitationTexte").textContent = `${nomPropre(m.de)} vous invite à jouer.`; $("#invitation").hidden = false; }
+  if (m.t === "invite" && /^[A-Z]{4,5}$/.test(m.code)) { invite = m.code; $("#invitationTexte").textContent = `${nomPropre(m.de)} vous invite à jouer${m.code.length === 5 ? " au mini-bac" : ""}.`; $("#invitation").hidden = false; }
   if (m.t === "amis") {
     if (m.de) annonce(`${nomPropre(m.de)} vous demande en ami.`);
     if (vueActuelle === "compte" && !document.activeElement?.matches("input")) compte(); else if ($("#amisAccueil")) amisAccueil();
@@ -176,8 +178,8 @@ const entreHall = () => (hallEnCours ||= Reseau.join("hall").then((h) => { hall 
 function montreOuvertes() {
   const ul = $("#ouvertes");
   if (!ul || !hall) return;
-  const t = hall.peers().map((p) => p.presence?.o).filter((o) => o && /^[A-Z]{4}$/.test(o.c) && o.k > 0 && o.k < o.m);
-  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, niveau ${+o.l | 0}<small>${o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
+  const t = hall.peers().map((p) => p.presence?.o).filter((o) => o && /^[A-Z]{4,5}$/.test(o.c) && o.k > 0 && o.k < o.m && (vueActuelle !== "bac" || o.c.length === 5));
+  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? "mini-bac" : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
 }
 async function ecouteHall() {
   if (await entreHall()) return montreOuvertes();
@@ -208,6 +210,7 @@ function verifie(p) {
 }
 const photoDe = () => etat.moi?.photo || null, cadreDe = () => etat.moi?.cadre || null;
 async function entre(code, creer) {
+  if (code.length === 5) { if (vueActuelle !== "accueil" && vueActuelle !== "bac") bac.accueil(); if (!moi.n) $("#code").value = code; return bac.entre(code); }
   if (vueActuelle !== "accueil") accueil();
   if (!moi.n) { $("#code").value = creer ? "" : code; accueilErreur("Choisissez d'abord un pseudo."); $("#pseudo").focus(); return; }
   const jeton = ++jetonEntree;
@@ -265,7 +268,7 @@ function synchro() {
 }
 function publieHall() {
   const s = salle;
-  const o = s?.hote && s.ouverte && !(partie && partie.phase !== "fin") ? { c: s.code, n: moi.n, l: s.niveau, r: s.libre, k: joueurs().length || 1, m: s.cap } : null;
+  const o = bac.ouverte() || (s?.hote && s.ouverte && !(partie && partie.phase !== "fin") ? { c: s.code, n: moi.n, l: s.niveau, r: s.libre, k: joueurs().length || 1, m: s.cap } : null);
   if (JSON.stringify(o) === publieHall.dernier) return;
   publieHall.dernier = JSON.stringify(o);
   entreHall().then((h) => h?.presence({ o }));
@@ -317,6 +320,7 @@ const fermeDialogue = () => { if (dialogue.open) dialogue.close(); };
 // bouton visible seulement pendant une manche
 const enJeu = (oui) => ($("#menu").hidden = !oui);
 function demandeMenu() {
+  if (bac.enCours()) { $("#confirmeTexte").textContent = "Vous quitterez la partie. Les autres joueurs continueront sans vous."; return dialogue.showModal(); }
   if (!partie || partie.phase === "fin") return quitte();
   $("#confirmeTexte").textContent = partie.defi ? "Votre défi est gardé et vous pourrez le reprendre aujourd'hui. Le temps de la question en cours continue de passer." : salle ? "Vous quitterez la partie. Les autres joueurs continueront sans vous." : "Votre manche en cours sera perdue.";
   partie.pause = salle || partie.defi ? 0 : performance.now(); // en solo, le chronomètre s'arrête
@@ -327,10 +331,10 @@ function quitte() {
   jetonEntree++; preparation++;
   clearInterval(horloge);
   if (partie) clearTimeout(partie.suite);
-  const s = salle; salle = null; partie = null;
+  const s = salle, b = bac.actif(); salle = null; partie = null; bac.sort();
   fermeDialogue();
   s?.room.leave();
-  publieHall(); accueil();
+  publieHall(); b ? bac.accueil() : accueil();
 }
 
 /* ---------- manche ---------- */
@@ -604,7 +608,7 @@ const jourCourt = (j) => new Date(j + "T12:00:00Z").toLocaleDateString("fr-FR", 
 async function pageClassement() {
   let c, r;
   try { [c, r] = await Promise.all([api("classement", {}), etat.moi ? api("rivaux", {}) : null]); } catch (e) { return annonce(e.message); }
-  if (partie || salle || vueActuelle === "charge") return;
+  if (partie || salle || bac.actif() || vueActuelle === "charge") return;
   vueActuelle = "classement"; enJeu(false); document.body.style.removeProperty("--fondJeu"); scrollTo(0, 0);
   const l = (x) => `<li class="${x.moi ? "moi" : ""}"><span class="r">${rang(x.rang)}</span>${pastille(x.couleur, x.pseudo, "", x.cadre)}<b>${esc(x.pseudo)}</b>${badge(x.ligue)}<strong>${nombre(x.score)}</strong></li>`;
   const duel = (a) => {
@@ -617,6 +621,10 @@ async function pageClassement() {
     <section><h2>Face à face avec vos amis</h2>${!r ? '<p>Créez un compte et ajoutez vos amis pour suivre vos duels.</p><button class="bouton clair" id="versCompte" type="button">Créer un compte</button>' : r.amis.length ? `<p>Manches gagnées l'un contre l'autre, puis écart de points aux défis de la semaine.</p><ul class="liste">${r.amis.map(duel).join("")}</ul>` : '<p>Ajoutez un ami pour suivre vos duels.</p><button class="bouton clair" id="versCompte" type="button">Ajouter un ami</button>'}
       <h2>Les ligues</h2><p>Votre ligue dépend des points gagnés aux défis des trente derniers jours.</p><ul class="liste">${LIGUES.map((x, i) => `<li>${badge(i)}<span>${i ? `à partir de ${nombre(x[1])} points` : "au départ"}</span></li>`).join("")}</ul></section></div>`;
 }
+
+/* ---------- mini-bac ---------- */
+const bac = Minibac({ $, vue, esc, pastille, moi, garde, annonce, bip, enJeu, segments, visibilite, identite, rejoindre, retour: () => accueil(), amis: () => amisAInviter(),
+  profil: () => ({ n: moi.n, av: moi.av, ph: photoDe(), cd: cadreDe() }), nomVue: (v) => { vueActuelle = v; document.body.style.removeProperty("--fondJeu"); }, apresEtat: () => publieHall(), apresEntree: () => ecouteHall() });
 
 /* ---------- photo de profil ---------- */
 const camera = $("#camera"), video = $("#video"), apercu = $("#apercu");
@@ -673,6 +681,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset, ici = salle || moi;
+  if (bac.clic(b)) return;
   if (d.choix) return repond(+d.choix);
   if (d.av) { return action("couleur", { couleur: +d.av }, () => { etat.moi.couleur = +d.av; appliqueCompte(); return compte(); }); }
   if (d.mode) return regle({ mode: +d.mode });
@@ -685,20 +694,20 @@ document.addEventListener("click", (e) => {
   if (d.contour) { b.disabled = true; return action("contour", { i: +d.contour }, () => { etat.moi.cadre = +d.contour; return compte(); }).then(() => (b.disabled = false)); }
   if (d.accepter) return action("accepter", { id: +d.accepter }, compte);
   if (d.retirer) return action("retirer", { id: +d.retirer }, compte);
-  if (d.inviter) { b.disabled = true; return action("inviter", { id: +d.inviter, code: salle.code }, () => { b.textContent = "Invité"; }); }
+  if (d.inviter) { b.disabled = true; return action("inviter", { id: +d.inviter, code: salle?.code || bac.code() }, () => { b.textContent = "Invité"; }); }
   const f = { prendrePhoto: ouvreCamera, choisirPhoto: () => $("#fichier").click(), fermeCamera: () => camera.close(), gardePhoto: enregistrePhoto,
     declenche: () => { carre(video, video.videoWidth, video.videoHeight, true); etape(true); bip(880); },
     reprendre: () => { if (flux) return etape(false); camera.close(); $("#fichier").click(); },
     retirePhoto: () => action("photo", { img: null }, () => { etat.moi.photo = null; return compte(); }),
     jouer: () => (moi.mode < 2 ? solo(moi.niveau, moi, !moi.mode) : entre(nouveauCode(), true)), lancer: lance, quitter: quitte, suivante: avance, passer: () => repond(-1),
     encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => solo(partie.niveau + 1, partie.opts, partie.entraine),
-    copier: () => copie(salle.code, "Code copié."), copierLien: () => copie(`${location.origin}/#${salle.code}`, "Lien copié."),
+    copier: () => copie(salle?.code || bac.code(), "Code copié."), copierLien: () => copie(`${location.origin}/#${salle?.code || bac.code()}`, "Lien copié."),
     versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret,
     recompense: () => { b.disabled = true; action("recompense", {}, () => annonce("Récompense reçue. Dépensez vos étoiles dans votre compte.")).then(blocJour); }, bascule: () => { creation = !creation; compte(); },
-    compte: () => { if (partie || salle) return annonce("Terminez ou quittez la partie pour ouvrir votre compte."); compte(); },
+    compte: () => { if (partie || salle || bac.actif()) return annonce("Terminez ou quittez la partie pour ouvrir votre compte."); compte(); },
     deconnexion: () => action("deconnexion", {}, () => location.reload()),
-    accepteInvitation: () => { $("#invitation").hidden = true; const c = invite; if (partie || salle) quitte(); entre(c, false); }, refuseInvitation: () => { $("#invitation").hidden = true; },
-    menu: demandeMenu, rester: fermeDialogue, partir: quitte, logo: () => (partie || salle ? demandeMenu() : accueil()) }[b.id];
+    accepteInvitation: () => { $("#invitation").hidden = true; const c = invite; if (partie || salle || bac.actif()) quitte(); entre(c, false); }, refuseInvitation: () => { $("#invitation").hidden = true; },
+    menu: demandeMenu, rester: fermeDialogue, partir: quitte, logo: () => (partie || salle || bac.actif() ? demandeMenu() : accueil()) }[b.id];
   f?.();
 });
 document.addEventListener("input", (e) => {
@@ -714,8 +723,9 @@ document.addEventListener("change", (e) => {
 document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = e.target.id, bouton = e.target.querySelector("button:not([type=button])");
+  if (id === "bacForm") return bac.finit();
   if (id === "ecrit") { const v = $("#reponse").value.trim(); return v ? repond(v) : $("#reponse").focus(); }
-  if (id === "rejoindre") { const c = $("#code").value.trim().toUpperCase(); return /^[A-Z]{4}$/.test(c) ? entre(c, false) : accueilErreur("Le code contient 4 lettres."); }
+  if (id === "rejoindre") { const c = $("#code").value.trim().toUpperCase(); return /^[A-Z]{4,5}$/.test(c) ? entre(c, false) : accueilErreur("Le code contient 4 lettres, ou 5 pour le mini-bac."); }
   bouton.disabled = true;
   try {
     if (id === "inscription" || id === "connexion") { await api(id, { pseudo: $("#cPseudo").value.trim(), mdp: $("#cMdp").value, couleur: moi.av }); return location.reload(); }
@@ -737,9 +747,10 @@ majSon();
 // lien d'invitation : adresse du site suivie de #CODE
 function suisLien() {
   const c = location.hash.slice(1).toUpperCase();
-  if (!/^[A-Z]{4}$/.test(c)) return;
+  if (c === "MINIBAC") return partie || salle || bac.actif() ? undefined : bac.accueil();
+  if (!/^[A-Z]{4,5}$/.test(c)) return;
   history.replaceState(null, "", location.pathname);
-  if (!partie && !salle) entre(c, false);
+  if (!partie && !salle && !bac.actif()) entre(c, false);
 }
 addEventListener("hashchange", suisLien);
 accueil();
@@ -747,6 +758,7 @@ accueil();
   try { etat = await api("etat"); } catch {}
   appliqueCompte();
   if (!partie && !salle && vueActuelle === "accueil") accueil();
+  if (vueActuelle === "bac") bac.accueil();
   suisLien();
 })();
 }

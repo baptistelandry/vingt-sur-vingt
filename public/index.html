@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vingt sur Vingt</title>
-<meta name="description" content="Quiz de culture générale en ligne, seul, entre amis ou jusqu'à cent joueurs. Dix niveaux, dix-huit catégories, vingt questions par manche.">
+<meta name="description" content="Quiz de culture générale et mini-bac en ligne, seul, entre amis ou jusqu'à cent joueurs. Dix niveaux, dix-huit catégories, vingt questions par manche.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,12 +31,14 @@
   <div class="rang"><button id="declenche" class="bouton fort" type="button">Prendre la photo</button><button id="gardePhoto" class="bouton fort" type="button" hidden>Utiliser cette photo</button><button id="reprendre" class="bouton clair" type="button" hidden>Recommencer</button><button id="fermeCamera" class="bouton clair" type="button">Annuler</button></div>
 </dialog>
 <div id="invitation" role="alert" hidden><span id="invitationTexte"></span><button id="accepteInvitation" class="bouton fort" type="button">Rejoindre</button><button id="refuseInvitation" class="lien" type="button">Ignorer</button></div>
-<footer class="pied"><a href="sources.html">Sources et licences des questions</a></footer>
+<footer class="pied"><a href="sources.html">Sources et licences</a></footer>
 <div id="annonce" role="status"></div>
 <script src="regles.js"></script>
 <script src="figures.js"></script>
 <script src="emblemes.js"></script>
+<script src="minibac-regles.js"></script>
 <script src="reseau.js"></script>
+<script src="minibac.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

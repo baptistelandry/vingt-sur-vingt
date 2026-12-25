@@ -141,7 +141,7 @@ function creer(db, { enLigne = () => false, previens = () => false } = {}) {
     async inviter(moi, b) {
       limite("inv:" + moi.id, 30, 10);
       const id = entier(b.id);
-      if (!/^[A-Z]{4}$/.test(b.code)) refuse(400, "Code invalide.");
+      if (!/^[A-Z]{4,5}$/.test(b.code)) refuse(400, "Code invalide.");
       if (!(await q(`SELECT 1 FROM amis WHERE accepte AND ${lien}`, [moi.id, id]))[0]) refuse(403, "Vous ne pouvez inviter que vos amis.");
       if (!previens(id, { t: "invite", de: moi.pseudo, code: b.code })) refuse(409, "Cet ami n'est plus en ligne.");
       return {};

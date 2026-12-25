@@ -2,6 +2,7 @@
 const http = require("node:http"), zlib = require("node:zlib"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const { WebSocketServer } = require("ws");
 const { creer, Erreur, JOURS } = require("./comptes.js");
+const minibac = require("./minibac.js").creer();
 const Moteur = require("./questions/moteur.js"), Explique = require("./questions/explications.js");
 
 // Base de données : PostgreSQL en ligne, base locale de test avec BASE_LOCALE=1.
@@ -161,6 +162,7 @@ wss.on("connection", (ws, req) => {
     let m; try { m = JSON.parse(brut); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "salut" && !ws.pair && typeof m.cle === "string") { ws.pair = crypto.createHash("sha256").update(m.cle).digest("hex").slice(0, 16); return; }
+    if (m.t === "bac") return void (ws.pair && minibac.recoit(ws, m));
     if (!ws.pair || typeof m.salle !== "string" || !NOM.test(m.salle)) return;
     const patch = m.presence && typeof m.presence === "object" && !Array.isArray(m.presence) ? m.presence : {}, donnees = fusionne({}, patch);
     if (!donnees) return;
@@ -180,6 +182,7 @@ wss.on("connection", (ws, req) => {
     } else if (m.t === "sort") sort(ws, m.salle);
   });
   ws.on("close", () => {
+    minibac.ferme(ws);
     [...ws.salles].forEach((n) => sort(ws, n));
     const l = connectes.get(ws.joueur);
     if (l) { l.delete(ws); if (!l.size) connectes.delete(ws.joueur); }
