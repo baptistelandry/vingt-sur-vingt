@@ -1,15 +1,17 @@
 // Mini-bac : le serveur tire la lettre, tient le chronomètre, garde les réponses secrètes
 // jusqu'à l'arrêt, puis les corrige. Les parties vivent en mémoire.
-const crypto = require("node:crypto"), { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme } = require("./public/minibac-regles.js");
+const crypto = require("node:crypto"), { MODES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme } = require("./public/minibac-regles.js");
 const MOTS = require("./banque/minibac/mots.json");
 const CONNUS = Object.fromEntries(Object.entries(MOTS).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))]));
-const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
-const NC = COLONNES.length;
+const NC = 8;
+// lettres tirées : sans K, Q, U, W, X, Y, Z, et seulement si chaque catégorie a assez de réponses
+const PAR_LETTRE = Object.fromEntries(Object.entries(CONNUS).map(([c, l]) => { const n = {}; for (const m of l) n[m[0]] = (n[m[0]] || 0) + 1; return [c, n]; }));
+const ALPHABETS = Object.fromEntries(Object.entries(MODES).map(([m, cols]) => [m, [..."ABCDEFGHIJLMNOPRSTV"].filter((l) => cols.every(([c]) => !CONNUS[c] || PAR_LETTRE[c][l.toLowerCase()] >= (m === "niche" ? 3 : 2)))]));
 const propre = (s) => (typeof s === "string" ? s : "").replace(/[\p{C}]/gu, "").trim();
 const entier = (x, a, b) => Math.min(b, Math.max(a, Math.floor(+x) || a));
 
 function creer({ alea = crypto.randomInt, durees = {} } = {}) {
-  const D = { annonce: 3000, arret: 800, lecture: 150000, absent: 15000, vide: 60000, ...durees };
+  const D = { annonce: 3000, arret: 800, lecture: 150000, pause: 600000, absent: 15000, vide: 60000, ...durees };
   const parties = new Map();
   const la = (s) => [...s.joueurs.values()].filter((j) => j.ws);
   const minute = (s, ms, f) => { clearTimeout(s.minuteur); s.echeance = Date.now() + ms; s.duree = ms; s.minuteur = setTimeout(f, ms); };
@@ -20,7 +22,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
   function corrige(s, m) {
     const presents = joue(s), out = {};
     for (const id of m.rep.keys()) out[id] = [];
-    COLONNES.forEach(([col], c) => {
+    MODES[s.mode].forEach(([col], c) => {
       const l = [...m.rep].map(([id, rep]) => {
         const v = rep[c], contre = m === s.manche ? [...(m.contre.get(id + c) || [])].filter((x) => presents.some((j) => j.id === x)) : [];
         const autres = presents.filter((j) => j.id !== id).length;
@@ -30,7 +32,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
         return { id, v, e, contre };
       });
       const bons = l.filter((x) => x.e === "connu" || x.e === "libre");
-      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && identiques(col, x.v, y.v)) ? 1 : 2 });
+      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && identiques(col, x.v, y.v, x.e === "connu" && y.e === "connu")) ? 1 : 2 });
     });
     return out;
   }
@@ -45,19 +47,26 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
 
   /* ---------- déroulement ---------- */
   function lettre(s) {
-    const reste = ALPHABET.filter((l) => !s.tirees.includes(l)), l = reste[alea(reste.length)];
+    const reste = ALPHABETS[s.mode].filter((l) => !s.tirees.includes(l)), l = reste[alea(reste.length)];
     s.tirees.push(l); s.phase = "lettre";
-    s.manche = { lettre: l, rep: new Map(la(s).map((j) => [j.id, Array(NC).fill("")])), contre: new Map(), prets: new Set(), fini: null };
+    s.manche = { lettre: l, rep: new Map(la(s).map((j) => [j.id, Array(NC).fill("")])), contre: new Map(), prets: new Set(), pauses: new Set(), fini: null };
     minute(s, D.annonce, () => { s.phase = "jeu"; minute(s, s.temps * 1000, () => arrete(s, null)); diffuse(s); });
   }
   // tout le monde s'arrête ; les navigateurs ont un court instant pour envoyer ce qui était déjà écrit
   function arrete(s, id) {
     s.phase = "arret"; s.manche.fini = id;
-    minute(s, D.arret, () => { s.phase = "correction"; minute(s, D.lecture, () => suite(s)); diffuse(s); });
+    minute(s, D.arret, () => { s.phase = "correction"; minute(s, D.lecture, () => suite(s)); s.limite = Date.now() + D.pause; diffuse(s); });
     diffuse(s);
   }
+  // le décompte s'arrête tant qu'un joueur présent demande une pause, dix minutes au plus
+  function pauses(s) {
+    if (s.phase !== "correction") return;
+    const oui = joue(s).some((j) => s.manche.pauses.has(j.id));
+    if (oui && !s.arret) { s.arret = Math.max(1000, s.echeance - Date.now()); minute(s, Math.max(0, s.limite - Date.now()), () => suite(s)); }
+    else if (!oui && s.arret) { const r = s.arret; s.arret = 0; minute(s, r, () => suite(s)); }
+  }
   function suite(s) {
-    ferme(s);
+    ferme(s); s.arret = 0;
     if (s.faites.length >= s.lettres) { s.phase = "fin"; clearTimeout(s.minuteur); s.echeance = 0; menage(s); } else lettre(s);
     diffuse(s);
   }
@@ -68,10 +77,11 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
   function vue(s) {
     const m = s.manche, corrigee = s.phase === "correction" ? corrige(s, m) : null, l = joue(s);
     return {
-      code: s.code, hote: s.hote, phase: s.phase, lettres: s.lettres, temps: s.temps, ouverte: s.ouverte, i: s.faites.length + (m ? 1 : 0),
+      code: s.code, hote: s.hote, phase: s.phase, lettres: s.lettres, temps: s.temps, mode: s.mode, ouverte: s.ouverte, i: s.faites.length + (m ? 1 : 0),
       lettre: m?.lettre, reste: s.echeance ? Math.max(0, s.echeance - Date.now()) : 0, duree: s.duree, fini: m?.fini ?? null,
       prets: m ? [l.filter((j) => m.prets.has(j.id)).length, l.length] : null,
-      js: [...s.joueurs.values()].map((j) => ({ id: j.id, n: j.n, av: j.av, ph: j.ph, cd: j.cd, la: !!j.ws, joue: !!m?.rep.has(j.id), total: j.total + (corrigee?.[j.id] ? points(corrigee[j.id]) : 0), nb: m?.rep.get(j.id)?.filter((v, c) => v && bonneLettre(COLONNES[c][0], v, m.lettre)).length || 0 })),
+      pauses: s.arret ? l.filter((j) => m.pauses.has(j.id)).map((j) => j.id) : [],
+      js: [...s.joueurs.values()].map((j) => ({ id: j.id, n: j.n, av: j.av, ph: j.ph, cd: j.cd, la: !!j.ws, joue: !!m?.rep.has(j.id), total: j.total + (corrigee?.[j.id] ? points(corrigee[j.id]) : 0), nb: m?.rep.get(j.id)?.filter((v, c) => v && bonneLettre(MODES[s.mode][c][0], v, m.lettre)).length || 0 })),
       rep: corrigee, feuilles: s.phase === "fin" ? s.faites.map((x) => ({ lettre: x.lettre, rep: x.resultat })) : null,
     };
   }
@@ -96,12 +106,13 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     clearTimeout(j.oubli);
     if (coupure) j.oubli = setTimeout(oublie, D.absent); else oublie();
     if (!la(s).length) s.fermeture = setTimeout(() => { if (!la(s).length) { clearTimeout(s.minuteur); clearTimeout(s.attend); parties.delete(s.code); } }, coupure ? D.vide : 0);
-    if (enCours) tousPrets(s);
+    if (enCours) { tousPrets(s); pauses(s); }
     diffuse(s);
   }
   // l'hôte est parti : le premier joueur présent prend le relais
   function passe(s) { if (!s.joueurs.get(s.hote)?.ws) { const j = la(s)[0]; if (j) s.hote = j.id; } }
   function regle(s, m) {
+    if (typeof m.mode === "string" && Object.hasOwn(MODES, m.mode)) s.mode = m.mode;
     if (LETTRES.includes(m.lettres)) s.lettres = m.lettres;
     if (TEMPS.includes(m.temps)) s.temps = m.temps;
     if (typeof m.ouverte === "boolean") s.ouverte = m.ouverte;
@@ -136,7 +147,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     fini(s, j, m) {
       if (s.phase !== "jeu" || !s.manche.rep.has(j.id)) return;
       ACTIONS.ecrit(s, j, m);
-      if (s.manche.rep.get(j.id).every((v, c) => bonneLettre(COLONNES[c][0], v, s.manche.lettre))) arrete(s, j.id);
+      if (s.manche.rep.get(j.id).every((v, c) => bonneLettre(MODES[s.mode][c][0], v, s.manche.lettre))) arrete(s, j.id);
     },
     // conteste une réponse, ou retire sa contestation
     conteste(s, j, m) {
@@ -144,7 +155,8 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
       const k = m.id + m.c, l = s.manche.contre.get(k) || new Set();
       l.delete(j.id) || l.add(j.id); s.manche.contre.set(k, l);
     },
-    pret(s, j) { if (s.phase === "correction" && s.manche.rep.has(j.id)) { s.manche.prets.add(j.id); tousPrets(s); } },
+    pret(s, j) { if (s.phase === "correction" && s.manche.rep.has(j.id)) { s.manche.prets.add(j.id); s.manche.pauses.delete(j.id); tousPrets(s); pauses(s); } },
+    pause(s, j) { const m = s.manche; if (s.phase === "correction" && m.rep.has(j.id) && !m.prets.has(j.id)) { m.pauses.delete(j.id) || m.pauses.add(j.id); pauses(s); } },
     encore(s, j) {
       if (s.hote !== j.id || s.phase !== "fin") return;
       s.phase = "attente"; s.faites = []; for (const x of s.joueurs.values()) { x.total = 0; if (!x.ws) s.joueurs.delete(x.id); }
@@ -157,7 +169,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
         if (parties.size >= 500) return erreur(ws, "Trop de parties en cours. Réessayez dans un instant.");
         if (!propre(m.n)) return erreur(ws, "Choisissez d'abord un pseudo.");
         let code; do code = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPRSTUVWXYZ"[crypto.randomInt(23)]).join(""); while (parties.has(code));
-        const s = { code, hote: ws.pair, phase: "attente", lettres: 5, temps: 180, ouverte: true, joueurs: new Map(), faites: [], tirees: [], manche: null, echeance: 0 };
+        const s = { code, hote: ws.pair, phase: "attente", lettres: 5, temps: 180, mode: "classique", ouverte: true, joueurs: new Map(), faites: [], tirees: [], manche: null, echeance: 0 };
         regle(s, m); parties.set(code, s); return entre(ws, m, s);
       }
       if (m.a === "entre") { const s = parties.get(m.code); return s ? entre(ws, m, s) : erreur(ws, `Aucune partie avec le code ${propre(m.code).slice(0, 5)}.`); }
@@ -169,4 +181,4 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     ferme: (ws) => ws.bac && sors(ws, true),
   };
 }
-module.exports = { creer, ALPHABET };
+module.exports = { creer, ALPHABETS };

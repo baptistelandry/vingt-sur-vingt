@@ -57,7 +57,23 @@ test("réponses écrites : tolérance raisonnable", () => {
   const usa = f("geo", "statue de la Liberté", 1);
   for (const x of ["etats-unis", "les États Unis", "USA"]) assert.ok(M.juste(usa, [x, 0]), x);
   const bast = f("hist", "Prise de la Bastille", 1);
-  assert.ok(M.juste(bast, ["1789", 0]) && !M.juste(bast, ["1788", 0]));
+  assert.ok(M.juste(bast, ["en 1789", 0]) && M.juste(bast, ["1789", 0]) && !M.juste(bast, ["en 1788", 0]) && !M.juste(bast, ["1788", 0]));
+  // mots de la question ajoutés ou oubliés
+  const q = (q, ok, non) => ({ q, libre: { ok, non } }), sang = q("Quels globules assurent le transport de l'oxygène dans le sang ?", ["rouges"], ["blancs", "verts"]);
+  for (const x of ["globules rouge", "les globules rouges", "rouge", "globule rouge du sang"]) assert.ok(M.juste(sang, [x, 0]), x);
+  for (const x of ["globules", "globules blancs", "globules rouges et blancs", "rouges blancs", "sang", "globules jaunes"]) assert.ok(!M.juste(sang, [x, 0]), x);
+  const creme = q("Quelle crème est utilisée pour une île flottante ?", ["creme anglaise"], ["creme fraiche", "creme fouettee"]);
+  assert.ok(M.juste(creme, ["anglaise", 0]) && !M.juste(creme, ["crème", 0]) && !M.juste(creme, ["fraiche", 0]));
+  const course = q("Trois amis font une course : Awa, Malik, Nina. Qui gagne ?", ["Nina"], ["awa", "malik"]);
+  assert.ok(M.juste(course, ["nina", 0]) && !M.juste(course, ["nina awa malik", 0]) && !M.juste(course, ["awa", 0]));
+  assert.ok(M.juste(q("Où garde-t-on son argent ?", ["a la banque"], ["a la mairie"]), ["banque", 0]));
+});
+test("réponses écrites : le nom de famille suffit", () => {
+  const vus = {};
+  for (let i = 0; i < 400; i++) for (const q of M.manche("n" + i, 1 + (i % 10), { libre: true, cats: ["cine", "mus", "sport", "eco", "hist"] })) if (q.libre.ok) vus[q.reponse] = q;
+  const n = Object.values(vus).filter((q) => /^[A-Z][a-zé]+ [A-Z][a-zé]+$/.test(q.reponse) && /^Qui |acteur|chanteur|joueur/.test(q.q)), bons = n.filter((q) => M.juste(q, [q.reponse.split(" ")[1], 0]));
+  assert.ok(n.length > 60 && bons.length / n.length > 0.8, `${bons.length}/${n.length}`);
+  for (const q of n) assert.ok(!M.juste(q, [q.libre.non[0] || "zzz", 0]), q.q);
 });
 test("points : juste et rapide vaut plus que juste et lent", () => {
   const q = { bon: 2 };

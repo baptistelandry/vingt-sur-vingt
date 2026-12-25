@@ -116,6 +116,8 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       }
       // sans attendre la fin du décompte : la question suivante vient quand tout le monde a appuyé
       const suivant = async (l) => { for (const p of l) await p.click("#pret"); };
+      await b.click("#pause"); await a.waitForSelector("text=/Mis en pause par Léo/"); await a.waitForSelector("#secondes >> text=En pause"); await photo(b, "pause-mobile"); await large(b, "pause mobile"); await a.waitForTimeout(500);
+      await b.click("#pause"); await a.waitForSelector("text=/Suite dans \\d+ s/"); await c.click("#pause"); await a.waitForSelector("text=Mis en pause par Inès");
       await suivant([a, b]); await a.waitForSelector("text=2/3 prêts"); await c.waitForSelector("text=Suivant (2/3 prêts)"); await photo(c, "prets"); assert.equal(await c.locator("text=Question 4/20").count(), 1);
       await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#jouer"); await suivant([c]);
       await q(a, 5); await a.click("#passer"); await c.click("#passer"); await suivant([a, c]); await q(a, 6); await q(c, 6);
@@ -154,7 +156,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
     async minibac() {
       const MOTS = require("../banque/minibac/mots.json"), R = require("../public/minibac-regles.js");
       const a = await ouvre("Awa"), b = await ouvre("Léo", 360, 780), c = await ouvre("Inès"), ps = [a, b, c];
-      const mots = (l, k) => R.COLONNES.map(([c]) => (MOTS[c] ? MOTS[c].filter((m) => /^[a-zà-ÿ]+$/.test(m) && R.bonneLettre(c, m, l))[k] : c === "marque" ? l + "arque" + "xyz"[k] : `${l}ean Dupont${"xyz"[k]}`));
+      const mots = (l, k) => R.MODES.classique.map(([c]) => (MOTS[c] ? MOTS[c].filter((m) => /^[a-zà-ÿ]+$/.test(m) && R.bonneLettre(c, m, l))[k] : c === "marque" ? l + "arque" + "xyz"[k] : l + ["ean Dupont", "ara Morel"][k]));
       for (const p of ps) await p.click("#ongletBac"); await large(b, "accueil mini-bac"); await photo(a, "bac-accueil", true); await photo(b, "bac-accueil-mobile", true);
       await a.click('[data-ouverte="true"]'); await a.click('[data-lettres="3"]'); await a.click("#bacCreer"); const code = await a.textContent(".code"); assert.match(code, /^[A-Z]{5}$/);
       await b.click(`[data-code="${code}"]`); await c.click("#ongletQuiz"); await c.fill("#code", code); await c.click("#rejoindre button"); await a.waitForSelector("text=3 joueurs sur 10"); await b.waitForSelector("text=L'hôte règle la partie");
@@ -172,11 +174,11 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
         await b.waitForSelector("text=Awa a fini en premier"); assert.equal(await c.locator(".categories li").count(), 24);
         const pts = await a.$$eval(".categories section", (l) => l.map((s) => [...s.querySelectorAll("strong")].map((x) => x.textContent).join(""))); assert.deepEqual(pts, ["112", "112", "110", "110", "110", "220", "200", "110"]);
         assert.equal(await c.locator('[data-conteste$="/0"]').count(), 0); // mot connu : pas contestable
-        if (i === 1) { assert.equal(await b.locator(".tete3 li:visible").count(), 3); await b.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Contestée par 1 joueur"); await photo(a, "bac-correction", true); await large(b, "correction mini-bac"); await photo(b, "bac-correction-mobile", true); await c.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Refusée par les joueurs"); }
+        if (i === 1) { await c.click("#bacPause"); await a.waitForSelector("text=Demandée par Inès"); await photo(a, "bac-pause"); await b.waitForSelector("text=En pause."); assert.equal(await b.locator(".tete3 li:visible").count(), 3); await b.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Contestée par 1 joueur"); await photo(a, "bac-correction", true); await large(b, "correction mini-bac"); await photo(b, "bac-correction-mobile", true); await c.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Refusée par les joueurs"); }
         for (const p of ps) await p.click("#bacPret");
       }
       await a.waitForSelector("text=Vous gagnez la partie"); await b.waitForSelector("text=Awa gagne la partie"); assert.equal(await b.locator(".feuille").count(), 3); assert.equal(await a.locator(".feuille tbody tr").count(), 9); await large(b, "feuilles"); await photo(a, "bac-fin", true); await photo(b, "bac-fin-mobile", true);
-      await a.click("#bacEncore"); await b.waitForSelector("text=L'hôte règle la partie"); await a.click("#bacLancer"); await b.waitForSelector("#bacForm");
+      await a.click("#bacEncore"); await b.waitForSelector("text=L'hôte règle la partie"); await a.click('[data-bac-mode="niche"]'); await b.waitForSelector("text=Catégories de niche"); await photo(a, "niche-salle", true); await a.click("#bacLancer"); await b.waitForSelector("#bacForm"); assert.match(await b.textContent("#bacForm"), /Fromage ou vin.*Langue ou monnaie/); await large(b, "niche"); await photo(b, "niche-mobile", true); await a.waitForSelector("#bacForm"); await photo(a, "niche");
       // page rechargée : on quitte puis on revient avec le code ; le menu demande confirmation
       await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#bacCreer"); await c.context().setOffline(true); await c.waitForTimeout(300); await c.context().setOffline(false);
       await a.click("#logo"); await a.click("#partir"); await a.click("#ongletQuiz"); await a.waitForSelector("#jouer");

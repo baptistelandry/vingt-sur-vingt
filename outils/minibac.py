@@ -12,7 +12,18 @@ DEBUT = {
  "fruit": r"(petit |gros |grand )?(fruit|legume|agrume|tubercule comestible|bulbe comestible|racine comestible|graine comestible|(variete|sorte|cultivar) (de |d.)(petite? |grosse? )?(pomme|poire|prune|cerise|chou|courge|melon|orange|citron|raisin|salade|laitue|haricot|pois|navet|carotte|oignon|tomate|peche|abricot|figue|fraise|banane|radis|champignon|fruit|legume)|plante (potagere|legumiere|maraichere))\b",
  "sport": r"(sport|art martial|discipline (sportive|olympique|athletique)|jeu (de ballon|sportif)|epreuve (sportive|d.athletisme)|activite sportive|danse)\b",
  "anatomie": r"(os|muscle|organe|partie (du|de la|de l.|d.un) ?(corps|tete|visage|jambe|bras|main|pied|oeil|oreille|bouche|cou)|articulation|glande|nerf|artere|veine|tendon|ligament|cartilage|vertebre|doigt|orteil|viscere)\b",
+
+ # catégories de niche
+ "fromage": r"(fromage|(grand |petit )?vin|cepage)\b",
+ "instrument": r"((petit |grand |ancien )?instrument (de musique|a (cordes|vent|percussion|clavier)|de percussion|musical)|(petite? |grande? |sorte de |type de |espece de )?(flute|guitare|luth|tambour|trompette|harpe|cithare|clarinette|violon|hautbois))\b",
+ "legende": r"(dieu|deesse|divinite|creature (fantastique|imaginaire|legendaire|mythologique|fabuleuse|folklorique)|(animal|monstre|etre|oiseau|cheval|serpent|personnage|geant) (fantastique|imaginaire|legendaire|mythologique|fabuleux|mythique|surnaturel)|nymphe|titan|heros|genie|esprit (malfaisant|malin|de))\b",
+ "plante": r"((petit |grand |bel )?(arbre|arbuste|arbrisseau|conifere|fleur)|plante (a fleurs|ornementale|herbacee|vivace|grimpante|aquatique|bulbeuse|annuelle|medicinale|aromatique|grasse|succulente)|genre de plantes|espece (d.arbre|de plante|d.arbuste)\w*)\b",
+ "oiseau": r"((petit |grand |gros |espece (d.|de )(petit |grand |gros )?)?(oiseau|passereau|rapace|echassier|palmipede|poisson|gallinace|requin)|nom vernaculaire .{0,40}(oiseau|poisson)\w*)\b",
+ "maladie": r"(maladie|infection|inflammation|affection|phobie|peur (panique|irraisonnee|maladive|pathologique|morbide|excessive)?|crainte (maladive|pathologique|morbide)|tumeur|cancer|syndrome|trouble|epidemie|intoxication|atrophie|paralysie)\b",
+ "danse": r"(danse|style (de musique|musical)|genre (de musique|musical)|musique|courant musical)\b",
+ "langue": r"(langue|monnaie|unite monetaire|dialecte|(ancienne |petite )?piece de monnaie|creole|idiome)\b",
 }
+NICHE = {"fromage", "instrument", "legende", "plante", "oiseau", "maladie", "danse", "langue"}
 DOMAINE = {"anatomie": r"anatomie$", "sport": r"(sport|athletisme|gymnastique|arts martiaux)", "fruit": r"(fruit|legume)", "metier": r"metier"}
 for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
     for w in json.load(open(f, encoding="utf8"))["e"]:
@@ -23,7 +34,7 @@ for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
                 for c in DEBUT:
                     # sens principal, ou sens suivant si le domaine le confirme
                     sur = c in DOMAINE and any(re.match(DOMAINE[c], x) for x in r)
-                    if re.match(DEBUT[c], d) and (rang == 0 or sur) and (c != "anatomie" or sur) and not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d): L[c].add(w["m"])
+                    if re.match(DEBUT[c], d) and (rang == 0 or sur) and (c != "anatomie" or sur) and (c in NICHE or not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d)): L[c].add(w["m"])
             if w["m"] in L["metier"]:  # féminins des métiers
                 L["metier"].update(x[0] for x in l.get("f", []) if len(x) > 1 and "féminin" in x[1] and latin(x[0]))
 

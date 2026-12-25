@@ -240,7 +240,15 @@ const Moteur = (() => {
     return r.mix(l.slice(0, NB));
   }
   // les autres choix ne passent jamais pour une faute de frappe
-  const ferme = ({ libre: l, c }) => { if (!l.ok) return l; const ok = l.ok.map(norme); return { ...l, non: [...new Set([...(l.non || []), ...c.slice(1).map(norme)])].filter((x) => !ok.includes(x)) }; };
+  // « Clooney » suffit pour « George Clooney », sauf si une autre réponse porte le même nom
+  const PRENOMS_CONNUS = new Set(require("../banque/minibac/mots.json").prenom.map(norme));
+  function famille(c, q) {
+    const m = norme(c[0]).split(" "), tout = (" " + norme(q) + " ");
+    if (m.length < 2 || m.length > 5 || !PRENOMS_CONNUS.has(m[0]) || !c[0].split(/[ -]/).slice(1).some((x) => /^[A-ZÀ-Ý]/.test(x)) || /[&,]| (et|and|ou|au) /.test(c[0]) || /\b(ville|pays|ile|capitale|constellation|region|etat|fleuve|departement|province|prenom)\b/.test(tout)) return [];
+    if (/^([ivx]+|ier|1er|premier|jr|\d+)$/.test(m.at(-1)) || m.at(-1).length < 2) return [];
+    return m.slice(1).map((_, i) => m.slice(i + 1).join(" ")).filter((n) => !tout.includes(` ${n} `) && !c.slice(1).some((x) => norme(x).split(" ").includes(m.at(-1))));
+  }
+  const ferme = ({ libre: l, c, q }) => { if (!l.ok) return l; const ok = [...new Set([...l.ok, ...(l.strict ? [] : famille(c, q))])].map(norme); l = { ...l, ok: [...new Set([...l.ok, ...ok])] }; return { ...l, non: [...new Set([...(l.non || []), ...c.slice(1).map(norme)])].filter((x) => !ok.includes(x)) }; };
   function fabrique(graine, n, o, d, i, t) {
     const r = alea(`${graine}/${n}/${i}/${t}/${o.libre ? "l" : "q"}`);
     ecart = t < 60 ? 1 : t < 130 ? 2 : t < 200 ? 4 : 6;

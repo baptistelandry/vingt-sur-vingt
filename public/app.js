@@ -179,7 +179,7 @@ function montreOuvertes() {
   const ul = $("#ouvertes");
   if (!ul || !hall) return;
   const t = hall.peers().map((p) => p.presence?.o).filter((o) => o && /^[A-Z]{4,5}$/.test(o.c) && o.k > 0 && o.k < o.m && (vueActuelle !== "bac" || o.c.length === 5));
-  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? "mini-bac" : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
+  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? (o.x === 1 ? "mini-bac de niche" : "mini-bac") : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
 }
 async function ecouteHall() {
   if (await entreHall()) return montreOuvertes();
@@ -195,7 +195,7 @@ function propre(p) {
   const x = p.presence || {}, g = x.g && typeof x.g === "object" ? x.g : null, rep = [];
   // réponses r0, r1… envoyées une par une
   for (let i = 0, r; i < NB && Array.isArray(r = x["r" + i]); i++) rep.push([typeof r[0] === "string" ? r[0].slice(0, 60) : Number.isInteger(r[0]) ? r[0] : -1, Math.min(1, Math.max(0, +r[1] || 0))]);
-  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", cd: entier(x.cd, 0, CADRES.length - 1), pr: entier(x.pr, 0, NB), hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
+  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", cd: entier(x.cd, 0, CADRES.length - 1), pr: entier(x.pr, 0, NB), pa: entier(x.pa, 0, NB), hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
     a: rep,
     g: g && typeof g.id === "string" && typeof g.s === "string" && Array.isArray(g.pl) ? { id: g.id, s: g.s.slice(0, 40), l: entier(g.l, 1, 10), o: Regles.options(g.o), pl: g.pl.slice(0, MAX_FOULE).map(String) } : null };
 }
@@ -345,7 +345,7 @@ async function demarre(g) {
   if (!qs || jeton !== preparation) return;
   const eux = salle ? g.pl.map((id) => { const p = salle.pairs.find((x) => x.peer === id); return { peer: id, n: p?.n || "Joueur", av: p?.av || 0, ph: p?.ph || "", cd: p?.cd || 0, moi: id === salle.ma }; }) : [{ peer: "moi", n: moi.n || "Vous", av: moi.av, ph: photoDe(), cd: cadreDe(), moi: true }];
   partie = { id: g.id, graine: g.s, niveau: g.l, opts: g.o, qs, eux, rep: [], i: 0, phase: "pose", cache: {}, notes: new Map(), entraine: !!g.entraine };
-  salle?.room.presence({ rid: g.id, pr: 0, ...Object.fromEntries(Array.from({ length: NB }, (_, i) => ["r" + i, null])) });
+  salle?.room.presence({ rid: g.id, pr: 0, pa: 0, ...Object.fromEntries(Array.from({ length: NB }, (_, i) => ["r" + i, null])) });
   publieHall();
   scrollTo(0, 0);
   pose();
@@ -405,7 +405,7 @@ function tic() {
   const d = p.qs[p.i].duree * 1000, t = performance.now() - p.debut, reste = Math.max(0, 1 - t / d);
   montreTemps(p, reste, Math.ceil((d - t) / 1000));
   if (p.phase === "vu") {
-    if (salle) { const [n, tot, faut] = prets(p), b = $("#pret"), t = p.pret ? `${n}/${tot} prêts` : n ? `Suivant (${n}/${tot} prêts)` : "Suivant"; if (b && b.textContent !== t) b.textContent = t; if (n >= faut) avance(); }
+    if (salle) { const [n, tot, faut] = prets(p), b = $("#pret"), t = p.pret ? `${n}/${tot} prêts` : n ? `Suivant (${n}/${tot} prêts)` : "Suivant"; if (b && b.textContent !== t) b.textContent = t; if (n >= faut) return avance(); pauses(p); }
     return;
   }
   if (p.defi && p.phase === "attend") return; // la correction arrive du serveur
@@ -421,11 +421,27 @@ function prets(p) {
   const la = p.eux.filter(present), n = la.filter((j) => (j.moi ? p.pret : reponses(j).length > p.i + 1 || partie.index?.get(j.peer)?.pr > p.i)).length;
   return [n, la.length, la.length > 4 ? Math.ceil(la.length * 0.75) : la.length];
 }
+// Pause : le décompte s'arrête pour tous tant qu'un joueur présent la demande, cinq minutes au plus.
+// Appuyer sur Suivant retire sa propre pause.
+function pauses(p) {
+  const qui = p.eux.filter((j) => (j.moi ? p.monArret : present(j) && partie.index?.get(j.peer)?.rid === p.id && partie.index.get(j.peer).pa === p.i + 1)), t = performance.now();
+  const oui = qui.length > 0 && t - p.debutLecture < 300000;
+  if (oui && !p.arret) { p.arret = Math.max(1000, p.finLecture - t); clearTimeout(p.suite); }
+  if (!oui && p.arret) { p.finLecture = t + p.arret; p.suite = setTimeout(avance, p.arret); p.arret = 0; }
+  const b = $("#pause"), texte = p.monArret ? "Reprendre" : "Pause", z = $("#quiPause"), note = oui ? `Mis en pause par ${qui.map((j) => (j.moi ? "vous" : j.n)).slice(0, 3).join(", ")}.` : "";
+  if (b) { b.hidden = !!p.pret; if (b.textContent !== texte) b.textContent = texte; }
+  if (z && z.textContent !== note) z.textContent = note;
+}
+function pause() {
+  const p = partie;
+  if (!p || !salle || p.phase !== "vu" || p.pret) return;
+  p.monArret = !p.monArret; salle.room.presence({ pa: p.monArret ? p.i + 1 : 0 }); tic();
+}
 function pret() {
   const p = partie;
   if (!p || !salle || p.phase !== "vu" || p.pret) return;
-  p.pret = true; $("#pret").disabled = true;
-  salle.room.presence({ pr: p.i + 1 }); tic();
+  p.pret = true; p.monArret = false; $("#pret").disabled = true;
+  salle.room.presence({ pr: p.i + 1, pa: 0 }); tic();
 }
 // Le temps restant continue de défiler après la réponse. À plusieurs, une fois la
 // réponse montrée, il laisse la place au temps avant la question suivante.
@@ -433,7 +449,7 @@ function montreTemps(p, reste, s) {
   const z = $(".temps");
   if (!z) return;
   let part = reste, texte = `${Math.max(0, s)} s`;
-  if (p.phase === "vu" && salle) { const r = Math.max(0, p.finLecture - performance.now()); part = r / p.lecture; texte = `Suite dans ${Math.ceil(r / 1000)} s`; }
+  if (p.phase === "vu" && salle) { const r = p.arret || Math.max(0, p.finLecture - performance.now()); part = r / p.lecture; texte = p.arret ? "En pause" : `Suite dans ${Math.ceil(r / 1000)} s`; }
   z.firstChild.firstChild.style.transform = `scaleX(${part})`;
   z.classList.toggle("fin", p.phase === "pose" && reste < 0.25); z.classList.toggle("fait", p.phase !== "pose");
   if (z.lastChild.textContent !== texte) z.lastChild.textContent = texte;
@@ -461,15 +477,15 @@ function revele() {
   document.querySelectorAll("[data-choix]").forEach((b) => { const i = +b.dataset.choix; b.disabled = true; b.classList.remove("pris"); if (i === q.bon) b.classList.add("juste"); else if (i === c) b.classList.add("faux"); });
   const e = q.e, pts = points(q, p.rep[p.i]);
   const verdict = ok ? (p.entraine ? "Bonne réponse" : `Bonne réponse en ${(Math.round(p.mis / 100) / 10).toLocaleString("fr-FR")} s, +${pts} point${pts > 1 ? "s" : ""}`) : `${c === -1 ? "Pas de réponse" : "Raté"}. C'était : ${txt(q.reponse)}`;
-  const bouton = salle ? '<button class="bouton fort" id="pret" type="button">Suivant</button>' : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
+  const bouton = salle ? '<div class="rang"><button class="bouton clair" id="pause" type="button">Pause</button><button class="bouton fort" id="pret" type="button">Suivant</button></div>' : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
   $("#suite").className = `suite vu ${ok ? "ok" : "non"} ${p.entraine ? "lecon" : ""}`;
-  $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p></div>${bouton}`;
+  $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p>${salle ? '<p class="petit" id="quiPause"></p>' : ""}</div>${bouton}`;
   // réponse écrite fausse : le serveur explique aussi ce que le joueur a écrit
   if (p.entraine && !ok && typeof c === "string") { const i = p.i; api("lecon", { s: p.graine, l: p.niveau, o: p.opts, i, rep: c }).then((x) => { if (partie === p && p.i === i && p.phase === "vu") $("#suite .colonnes").outerHTML = lecon(q, x, c); }).catch(() => {}); }
   bip(...(ok ? [523, 784] : [220, 165]));
   majJeu();
   // à plusieurs : le temps de lire l'explication, ou moins si tout le monde appuie sur Suivant
-  if (salle) { p.pret = false; p.lecture = Math.min(35000, 9000 + (e.court.length + q.reponse.length) * 75); p.finLecture = performance.now() + p.lecture; p.suite = setTimeout(avance, p.lecture); tic(); } else $("#suivante").focus({ preventScroll: true });
+  if (salle) { p.pret = p.monArret = false; p.arret = 0; p.debutLecture = performance.now(); p.lecture = Math.min(35000, 9000 + (e.court.length + q.reponse.length) * 75); p.finLecture = performance.now() + p.lecture; p.suite = setTimeout(avance, p.lecture); tic(); } else $("#suivante").focus({ preventScroll: true });
   const bas = $("#suite").getBoundingClientRect();
   if (bas.bottom > innerHeight) scrollBy({ top: Math.min(bas.bottom - innerHeight + 16, bas.top - 70), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
@@ -702,7 +718,7 @@ document.addEventListener("click", (e) => {
     jouer: () => (moi.mode < 2 ? solo(moi.niveau, moi, !moi.mode) : entre(nouveauCode(), true)), lancer: lance, quitter: quitte, suivante: avance, passer: () => repond(-1),
     encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => solo(partie.niveau + 1, partie.opts, partie.entraine),
     copier: () => copie(salle?.code || bac.code(), "Code copié."), copierLien: () => copie(`${location.origin}/#${salle?.code || bac.code()}`, "Lien copié."),
-    versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret,
+    versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret, pause,
     recompense: () => { b.disabled = true; action("recompense", {}, () => annonce("Récompense reçue. Dépensez vos étoiles dans votre compte.")).then(blocJour); }, bascule: () => { creation = !creation; compte(); },
     compte: () => { if (partie || salle || bac.actif()) return annonce("Terminez ou quittez la partie pour ouvrir votre compte."); compte(); },
     deconnexion: () => action("deconnexion", {}, () => location.reload()),

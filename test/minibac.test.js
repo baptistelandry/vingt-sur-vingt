@@ -1,16 +1,18 @@
 const test = require("node:test"), assert = require("node:assert");
-const { creer, ALPHABET } = require("../minibac.js"), R = require("../public/minibac-regles.js"), MOTS = require("../banque/minibac/mots.json");
+const { creer, ALPHABETS } = require("../minibac.js"), R = require("../public/minibac-regles.js"), MOTS = require("../banque/minibac/mots.json");
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const COLS = R.COLONNES.map(([c]) => c);
+const COLS = R.MODES.classique.map(([c]) => c);
 
 test("mini-bac : première lettre et réponses identiques", () => {
   for (const [c, v, l] of [["lieu", "La Rochelle", "L"], ["lieu", "la rochelle", "R"], ["lieu", "États-Unis", "E"], ["celebrite", "Victor Hugo", "H"], ["celebrite", "Victor Hugo", "V"], ["fruit", "Échalote", "E"], ["fruit", "l'orange", "O"], ["marque", "Le Creuset", "L"]]) assert.ok(R.bonneLettre(c, v, l), v);
   for (const [c, v, l] of [["fruit", "la banane", "L"], ["sport", "Tennis", "S"], ["prenom", "P", "P"], ["prenom", "", "P"], ["prenom", "...", "P"]]) assert.ok(!R.bonneLettre(c, v, l), v);
-  for (const [c, a, b] of [["fruit", "Pommes", "pomme"], ["metier", "Boulangère", "boulanger"], ["celebrite", "Hugo", "Victor Hugo"], ["sport", "Foot", "football"], ["lieu", "Etats Unis", "USA"]]) assert.ok(R.identiques(c, a, b), a);
-  for (const [c, a, b] of [["prenom", "Louis", "Loui"], ["celebrite", "Victor Hugo", "Victor Wembanyama"], ["fruit", "poire", "poireau"]]) assert.ok(!R.identiques(c, a, b), a);
+  for (const [c, a, b] of [["fruit", "Pommes", "pomme"], ["metier", "Boulangère", "boulanger"], ["celebrite", "Hugo", "Victor Hugo"], ["sport", "Foot", "football"], ["lieu", "Etats Unis", "USA"], ["celebrite", "Paugba", "Pogba"], ["celebrite", "Paul Pogba", "paugba"], ["celebrite", "Mbappe", "Mbapé"], ["celebrite", "Ronaldo", "Cristiano Ronaldo"], ["marque", "Addidas", "Adidas"], ["marque", "Nikke", "Nike"], ["fruit", "bananne", "banane"]]) assert.ok(R.identiques(c, a, b), a);
+  for (const [c, a, b] of [["celebrite", "Hanks", "Banks"], ["celebrite", "Messi", "Messmer"], ["marque", "Peugeot", "Puma"], ["marque", "Audi", "Aldi"], ["celebrite", "Victor Hugo", "Victor Wembanyama"], ["fruit", "poire", "poireau"]]) assert.ok(!R.identiques(c, a, b), a);
+  assert.ok(!R.identiques("prenom", "Martine", "Marine", true) && !R.identiques("fruit", "mûre", "mûron", true));
 });
 test("mini-bac : chaque lettre tirée a des réponses connues", () => {
-  for (const l of ALPHABET) for (const c of COLS) if (MOTS[c]) assert.ok(MOTS[c].filter((m) => R.bonneLettre(c, m, l)).length >= 2, c + l);
+  assert.ok(ALPHABETS.classique.length === 19 && ALPHABETS.niche.length >= 14, String(ALPHABETS.niche));
+  for (const [mode, cols] of Object.entries(R.MODES)) for (const l of ALPHABETS[mode]) for (const [c] of cols) if (MOTS[c]) assert.ok(MOTS[c].filter((m) => R.bonneLettre(c, m, l)).length >= 2, c + l);
   for (const [c, l] of Object.entries({ fruit: ["banane", "navet"], sport: ["judo", "escrime"], metier: ["boulangère", "pompier"], anatomie: ["tibia", "nez"], lieu: ["paris", "sénégal", "londres"], prenom: ["awa", "léo"] })) for (const m of l) assert.ok(MOTS[c].includes(m), m);
 });
 
@@ -42,6 +44,7 @@ test("mini-bac : partie complète arbitrée par le serveur", async () => {
   c.dit("conteste", { id: "p1", c: 4 }); a.dit("conteste", { id: "p2", c: 0 }); b.dit("conteste", { id: "p2", c: 0 }); await pause(60);
   assert.deepEqual([pts("p1")[4], a.e.rep.p1[4].e, pts("p2")[0]], [0, "refus", 2]); assert.deepEqual(a.e.js.map((j) => j.total), [12, 7, 15]);
   c.dit("conteste", { id: "nimporte", c: 99 }); c.dit("toString"); c.dit("ecrit", { rep: "x" });
+  c.dit("pause"); await pause(60); assert.deepEqual(a.e.pauses, ["p2"]); c.dit("pause"); await pause(60); assert.deepEqual(a.e.pauses, []); assert.ok(a.e.reste > 55000); c.dit("pause");
   a.dit("pret"); b.dit("pret"); await pause(60); assert.deepEqual([a.e.phase, a.e.prets], ["correction", [2, 3]]);
   c.dit("pret"); await pause(120); assert.deepEqual([a.e.phase, a.e.lettre, a.e.i], ["jeu", "B", 2]); assert.deepEqual(a.e.js.map((j) => j.total), [12, 7, 15]);
 
@@ -57,4 +60,18 @@ test("mini-bac : partie complète arbitrée par le serveur", async () => {
   assert.equal(c.e.phase, "fin"); assert.deepEqual(c.e.feuilles.map((f) => f.lettre), ["A", "B", "C"]); assert.equal(c.e.js.find((j) => j.id === "p2").total, 31);
   b2.dit("encore"); await pause(60); assert.deepEqual([c.e.phase, c.e.js.map((j) => j.total)], ["attente", [0, 0, 0]]);
   for (const j of [b2, c, js[3]]) j.dit("sort"); await pause(150); assert.equal(B.parties.size, 0); // rien ne reste en mémoire
+});
+
+test("mini-bac : la pause arrête le décompte, et « Paugba » vaut « Pogba »", async () => {
+  const B = creer({ alea: (n) => n - 1, durees: { annonce: 5, arret: 5, lecture: 250, pause: 900 } });
+  const joueur = (i) => { const j = { pair: "p" + i, readyState: 1, send: (m) => { const x = JSON.parse(m); if (x.e) j.e = x.e; }, dit: (a, m) => B.recoit(j, { a, ...m }) }; return j; }, [a, b] = [joueur(0), joueur(1)];
+  a.dit("cree", { n: "A", mode: "niche" }); await pause(60); assert.equal(a.e.mode, "niche"); a.dit("regle", { mode: "constructor" }); a.dit("regle", { mode: "classique" }); b.dit("entre", { code: a.e.code, n: "B" }); await pause(60); assert.equal(b.e.mode, "classique");
+  a.dit("lancer"); await pause(80); const l = a.e.lettre;
+  const r = (x) => ["", "", "", "", "", `${l}ogba${x}`, `${l}arque`, ""]; b.dit("ecrit", { rep: r("u") }); a.dit("ecrit", { rep: r("") });
+  B.parties.get(a.e.code).minuteur && clearTimeout(B.parties.get(a.e.code).minuteur); const s = B.parties.get(a.e.code); s.manche.rep.get("p0")[5] = l + "augba"; s.manche.rep.get("p1")[5] = l + "ogba";
+  a.dit("fini", { rep: R.MODES.classique.map(([c], i) => (i === 5 ? l + "augba" : MOTS[c] ? MOTS[c].find((m) => R.bonneLettre(c, m, l)) : l + "arque")) }); await pause(70);
+  assert.deepEqual([a.e.phase, a.e.rep.p0[5].p, a.e.rep.p1[5].p], ["correction", 1, 1]);
+  a.dit("pause"); await pause(400); assert.equal(a.e.phase, "correction"); // le décompte de 250 ms est passé
+  a.dit("sort"); await pause(1300); assert.notEqual(b.e.phase, "correction"); // celui qui avait mis en pause est parti
+  b.dit("sort");
 });

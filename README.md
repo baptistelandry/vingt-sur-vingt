@@ -6,7 +6,7 @@ Chaque réponse est suivie d'une courte explication. Le mode entraînement, sans
 
 Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question s'affiche, puis perd environ 6 points par seconde (question de 20 secondes), jusqu'à 10 à la fin du temps.
 
-Le mini-bac se joue de deux à dix : une lettre, huit catégories, et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots du dictionnaire sont acceptés d'office ; les autres comptent, sauf si plus de la moitié des autres joueurs les contestent.
+Le mini-bac se joue de deux à dix, avec des catégories classiques ou de niche : une lettre, huit catégories, et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots du dictionnaire sont acceptés d'office ; les autres comptent, sauf si plus de la moitié des autres joueurs les contestent.
 
 Le défi du jour propose à tous les comptes les mêmes vingt questions, une seule fois. Il est corrigé et chronométré par le serveur, et ses points font le classement de la semaine (du lundi au dimanche, heure de Paris) et les ligues (total sur trente jours). Les autres manches se corrigent dans le navigateur : elles comptent pour la série de jours, la récompense et les face à face entre amis, jamais pour le classement.
 

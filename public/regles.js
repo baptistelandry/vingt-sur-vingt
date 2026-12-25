@@ -25,8 +25,27 @@ const Regles = (() => {
   }
   const lireNombre = (s) => {
     const t = String(s).replace(/[−–]/g, "-").replace(/(\d)[\s\u202f\u00a0](?=\d{3})/g, "$1").match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+))?/);
+    if (!t && /^\s*[^\d-]+\s-?\d/.test(s)) return lireNombre(String(s).replace(/^\s*[^\d-]+\s/, "")); // « en 1789 »
     return t ? +t[1].replace(",", ".") / (t[2] ? +t[2] : 1) : NaN;
   };
+  // mots utiles d'un texte : sans articles, prépositions ni marques du pluriel
+  const VIDES = new Set("le la les l un une des du de d en au aux a et dans sur sous chez avec pour par il elle c est ce cet cette sont ses son sa".split(" "));
+  const mots = (s) => norme(s).split(" ").filter((m) => m && !VIDES.has(m)).map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m));
+  // « globules rouge » pour « Rouges », « anglaise » pour « crème anglaise » : ce que le joueur ajoute
+  // ou oublie doit déjà être dans la question, et ne pas ressembler à une réponse fausse
+  function memeSens(q, texte) {
+    const dit = mots(texte), quest = new Set(mots(q.q || "")), faux = (q.libre.non || []).map(mots), proche = (a, b) => a === b || (a.length > 5 && b.length > 5 && !/\d/.test(a + b) && distance(a, b) <= 1);
+    if (!dit.length || dit.length > 8) return false;
+    return q.libre.ok.some((x) => {
+      const bon = mots(x);
+      if (!bon.length) return false;
+      const plus = dit.filter((m) => !bon.some((b) => proche(m, b))), moins = bon.filter((b) => !dit.some((m) => proche(m, b)));
+      if (moins.length === bon.length || !plus.every((m) => quest.has(m)) || !moins.every((m) => quest.has(m))) return false;
+      // citer aussi une mauvaise réponse ne compte pas
+      const cle = dit.filter((m) => !quest.has(m) || bon.includes(m));
+      return !faux.some((f) => f.length && ((f.every((m) => dit.includes(m)) && !f.every((m) => bon.includes(m))) || (moins.length && cle.every((m) => f.includes(m)))));
+    });
+  }
   function ecritJuste(q, texte) {
     const l = q.libre;
     if (!l || typeof texte !== "string" || !texte.trim()) return false;
@@ -36,6 +55,7 @@ const Regles = (() => {
     if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
     if (l.strict || (l.non || []).includes(t)) return false;
     // petites fautes de frappe tolérées, selon la longueur du mot
+    if (memeSens(q, texte)) return true;
     return l.ok.some((x) => { const n = norme(x), tol = n.length < 5 || /\d/.test(n) ? 0 : n.length < 9 ? 1 : 2; return tol && Math.abs(n.length - t.length) <= tol && distance(n, t) <= tol; });
   }
   const juste = (q, rep) => !!rep && (typeof rep[0] === "string" ? ecritJuste(q, rep[0]) : rep[0] === q.bon);
@@ -68,6 +88,6 @@ const Regles = (() => {
     return ((h ^ (h >>> 16)) >>> 0).toString(36);
   }
 
-  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, lireNombre, empreinte, LIGUES, ligue, CADRES };
+  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, distance, lireNombre, empreinte, LIGUES, ligue, CADRES };
 })();
 if (typeof module !== "undefined") module.exports = Regles;
