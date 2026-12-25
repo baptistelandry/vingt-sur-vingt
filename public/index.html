@@ -3,24 +3,29 @@
 <head>
 <meta charset="utf-8">
 <title>Vingt sur Vingt</title>
-<meta name="claude:search" content="Jeu de quiz de culture générale en français, solo ou multijoueur de 2 à 4 joueurs en ligne. On choisit une mascotte et un des 10 niveaux, puis on répond à une manche de 20 questions couvrant 18 domaines ; le meilleur score gagne. Plateau de jeu télévisé rouge avec pupitres et animaux. Aussi appelé trivia, quiz, questions pour un champion.">
+<meta name="claude:search" content="Jeu de quiz de culture générale en français, solo ou multijoueur de 2 à 4 joueurs en ligne. On choisit un pseudo et un des 10 niveaux, puis on répond à une manche de 20 questions couvrant 18 domaines ; le meilleur score gagne. Présentation sobre, blanc et bordeaux, avec tableau des scores. Aussi appelé trivia, quiz, questions pour un champion.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="tete">
   <button id="logo" class="logo" type="button">Vingt sur Vingt</button>
   <span class="outils">
+    <button id="menu" class="lien" type="button" hidden>Menu principal</button>
     <button id="son" class="lien" type="button" aria-pressed="true">Son activé</button>
     <claude-share></claude-share>
   </span>
 </header>
 <main id="vue" aria-live="off"></main>
+<dialog id="confirme" aria-labelledby="confirmeTitre">
+  <h2 id="confirmeTitre">Revenir au menu principal ?</h2>
+  <p id="confirmeTexte"></p>
+  <div class="rang"><button id="rester" class="bouton" type="button">Continuer à jouer</button><button id="partir" class="bouton clair" type="button">Menu principal</button></div>
+</dialog>
 <div id="annonce" role="status"></div>
 <script src="faits.js"></script>
 <script src="moteur.js"></script>
-<script src="mascottes.js"></script>
 <script src="reseau.js"></script>
 <script src="app.js"></script>
 </body>
