@@ -4,7 +4,9 @@ Quiz de culture générale, en solo ou jusqu'à 100 joueurs en ligne. 10 niveaux
 
 Chaque réponse est suivie d'une courte explication. Le mode entraînement, sans chronomètre ni points, explique en détail la bonne réponse et les autres.
 
-Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut 100 pendant le temps de lecture, puis baisse jusqu'à 40 à la dernière seconde.
+Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question s'affiche, puis perd environ 6 points par seconde (question de 20 secondes), jusqu'à 10 à la fin du temps.
+
+Le défi du jour propose à tous les comptes les mêmes vingt questions, une seule fois. Il est corrigé et chronométré par le serveur, et ses points font le classement de la semaine (du lundi au dimanche, heure de Paris) et les ligues (total sur trente jours). Les autres manches se corrigent dans le navigateur : elles comptent pour la série de jours, la récompense et les face à face entre amis, jamais pour le classement.
 
 ## Lancer
 
@@ -43,6 +45,7 @@ Le serveur fabrique les manches et envoie seulement vingt questions à la fois. 
 
 ## Autres fichiers
 
+- `saison.js` : défi du jour, classement, ligues, série de jours, récompenses et face à face.
 - `public/regles.js` : catégories, correction et points, communs au navigateur et au serveur.
 - `public/figures.js` : trace les énigmes dessinées. `public/emblemes.js` : icône et couleur de chaque catégorie.
 - `public/reseau.js` : connexion entre joueurs. `public/app.js` : écrans et déroulement.

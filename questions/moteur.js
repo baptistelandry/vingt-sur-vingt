@@ -249,7 +249,7 @@ const Moteur = (() => {
     const ordre = r.mix([0, 1, 2, 3]), c = x.figs ? ordre.map((_, j) => "Figure " + "ABCD"[j]) : ordre.map((j) => x.c[j]), bon = ordre.indexOf(0), reponse = c[bon];
     const calcule = d === "maths" || d === "logique", lettres = x.q.length + (o.libre || x.figs ? 0 : c.join("").length);
     const duree = Math.round((calcule ? 20 + 2 * n : 20) + (x.sec || 0) + (o.libre ? 15 : 0) + Math.max(0, lettres - 200) / 20);
-    return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x) : null, duree, grace: grace({ q: x.q, c: x.figs ? ["", "", "", ""] : x.c }, d, n, o.libre, duree) };
+    return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x) : null, duree };
   }
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {
@@ -274,12 +274,6 @@ const Moteur = (() => {
       return mieux.e;
     });
     return { graine, t };
-  }
-  // Part du chronomètre offerte pour lire (et réfléchir ou taper) : le score reste à 100
-  function grace(x, d, n, libre, duree) {
-    const lettres = x.q.length + (libre ? 0 : x.c.join("").length);
-    const s = 1.5 + lettres / 22 + (libre ? 1.5 + String(x.c[0]).length * 0.3 : 0) + (d === "maths" || d === "logique" ? n * 0.6 : 0);
-    return Math.min(0.35, s / duree);
   }
   return { ...Regles, manche, prepare };
 })();

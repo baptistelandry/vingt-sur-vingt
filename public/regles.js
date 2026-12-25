@@ -46,13 +46,19 @@ const Regles = (() => {
     const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
     return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
   }
-  // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 pendant le temps de lecture,
-  // puis baisse doucement au début et plus vite ensuite, jusqu'à 40 à la dernière seconde.
+  // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question
+  // s'affiche, puis perd environ 6 points par seconde (question de 20 s), jusqu'à 10 à la fin du temps.
   function points(q, rep) {
     if (!juste(q, rep)) return 0;
-    const g = q.grace || 0, t = Math.min(1, Math.max(0, +rep[1] || 0));
-    return Math.round(100 - 60 * Math.max(0, (t - g) / (1 - g)) ** 1.3);
+    const t = Math.min(1, Math.max(0, +rep[1] || 0));
+    return Math.round(100 - 90 * t ** 0.85);
   }
+
+  // ligues : points gagnés aux défis des trente derniers jours
+  const LIGUES = [["Bronze", 0], ["Argent", 4000], ["Or", 10000], ["Diamant", 20000], ["Champion", 32000]];
+  const ligue = (pts) => LIGUES.reduce((r, l, i) => (pts >= l[1] ? i : r), 0);
+  // contours de photo, achetés avec les étoiles des récompenses
+  const CADRES = [["Sans contour", 0], ["Bleu nuit", 50], ["Émeraude", 100], ["Cuivre", 200], ["Argent", 400], ["Or", 800]];
 
   // empreinte courte d'une question, pour retenir celles déjà vues sans prendre de place
   function empreinte(k) {
@@ -62,6 +68,6 @@ const Regles = (() => {
     return ((h ^ (h >>> 16)) >>> 0).toString(36);
   }
 
-  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, lireNombre, empreinte };
+  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, lireNombre, empreinte, LIGUES, ligue, CADRES };
 })();
 if (typeof module !== "undefined") module.exports = Regles;

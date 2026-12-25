@@ -60,12 +60,9 @@ test("réponses écrites : tolérance raisonnable", () => {
   assert.ok(M.juste(bast, ["1789", 0]) && !M.juste(bast, ["1788", 0]));
 });
 test("points : juste et rapide vaut plus que juste et lent", () => {
-  const q = { bon: 2, grace: 0.2 };
-  assert.deepEqual([[2, 0], [2, 0.2], [2, 1], [2, -99], [1, 0], undefined].map((r) => M.points(q, r)), [100, 100, 40, 100, 0, 0]);
-  // jamais de remontée, jamais hors de 0 à 100, et le temps de lecture reste raisonnable
-  for (let n = 1; n <= 10; n++) for (const libre of [false, true]) for (const x of M.manche("p", n, { libre })) {
-    assert.ok(x.grace > 0.05 && x.grace <= 0.35);
-    let avant = 100;
-    for (let t = 0; t <= 1; t += 0.05) { const p = M.points(x, [libre ? x.reponse : x.bon, t]); assert.ok(p <= avant && p >= 40, x.q + p); avant = p; }
-  }
+  const q = { bon: 2 };
+  assert.deepEqual([[2, 0], [2, 1], [2, -99], [1, 0], undefined].map((r) => M.points(q, r)), [100, 10, 100, 0, 0]);
+  // deux secondes d'écart sur vingt se voient toujours, dès le début, et la note ne remonte jamais
+  for (let t = 0; t <= 0.9; t += 0.05) assert.ok(M.points(q, [2, t]) - M.points(q, [2, t + 0.1]) >= 7, String(t));
+  for (let t = 0; t < 1; t += 0.01) assert.ok(M.points(q, [2, t]) >= M.points(q, [2, t + 0.01]));
 });

@@ -6,7 +6,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
   const nav = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }), erreurs = [];
   const vite = ["quatre", "foule"].includes(quoi); // l'attente de lecture entre deux questions est raccourcie
   const ouvre = async (n, l = 1200, h = 900, chemin = "/") => { const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage();
-    if (vite) await p.addInitScript(() => { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 3500 && ms <= 11000 && ms !== 6000 && ms !== 8000 ? ms / 10 : ms, ...a); });
+    if (vite) await p.addInitScript(() => { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 3500 && ms <= 35000 && ms !== 6000 && ms !== 8000 ? ms / 10 : ms, ...a); });
     p.on("pageerror", (e) => erreurs.push(n + " " + e.message)); await p.goto(URL_SITE + chemin); if (n) await p.fill("#pseudo", n); return p; };
   const photo = (p, nom, tout) => dossier && p.screenshot({ path: `${dossier}/${nom}.png`, fullPage: !!tout });
   const large = async (p, ou) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "déborde : " + ou);
@@ -112,9 +112,13 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
         await Promise.all([a, b, c].map((p) => q(p, i))); const t = await Promise.all([a, b, c].map((p) => p.textContent(".question"))); assert.equal(new Set(t).size, 1);
         await Promise.all([a, b, c].map((p) => p.fill("#reponse", "France"))); await Promise.all([a, b, c].map((p) => p.click("#valider")));
         if (i === 1) { await Promise.all([a, b, c].map((p) => p.waitForSelector("text=/Suite dans \\d+ s/"))); await photo(a, "suite"); await photo(b, "suite-mobile"); await large(b, "décompte mobile"); }
+        if (i < 4) for (const p of [a, b, c]) await p.click("#pret");
       }
-      await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#jouer");
-      await q(a, 5); await a.click("#passer"); await c.click("#passer"); await q(a, 6);
+      // sans attendre la fin du décompte : la question suivante vient quand tout le monde a appuyé
+      const suivant = async (l) => { for (const p of l) await p.click("#pret"); };
+      await suivant([a, b]); await a.waitForSelector("text=2/3 prêts"); await c.waitForSelector("text=Suivant (2/3 prêts)"); await photo(c, "prets"); assert.equal(await c.locator("text=Question 4/20").count(), 1);
+      await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#jouer"); await suivant([c]);
+      await q(a, 5); await a.click("#passer"); await c.click("#passer"); await suivant([a, c]); await q(a, 6); await q(c, 6);
     },
     // manche complète à quatre, en choix multiples
     async quatre() {
@@ -145,6 +149,24 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await a.waitForSelector(".recap"); const score = await a.textContent(".pupitre .gros"); await a.click("#quitter"); await a.click("#compte");
       await a.waitForSelector("text=Dernières manches"); assert.equal(await a.textContent(".chiffres div:nth-child(1) dd"), "1"); assert.equal(await a.textContent(".chiffres div:nth-child(4) dd"), score); await photo(a, "compte", true);
       await a.click("#deconnexion"); await a.waitForSelector("#pseudo"); await a.click("#compte"); await a.fill("#cPseudo", "Awa" + k); await a.fill("#cMdp", "mauvais"); if (await a.locator("#connexion").count() === 0) throw Error("connexion"); await a.click("#connexion .fort"); await a.waitForSelector("text=incorrect");
+    },
+    // défi du jour, série, récompense, classement, face à face et contours
+    async defi() {
+      const a = await ouvre(""), b = await ouvre("", 390, 844), k = Date.now().toString(36).slice(-5);
+      for (const [p, n] of [[a, "Ida" + k], [b, "Max" + k]]) { await p.click("text=Créer un compte pour jouer"); await p.fill("#cPseudo", n); await p.fill("#cMdp", "motdepasse"); await p.click("#inscription .fort"); await p.waitForSelector("#versDefi"); }
+      await photo(a, "jour", true); await large(b, "accueil mobile"); await photo(b, "jour-mobile", true);
+      await a.click("#compte"); await a.fill("#pseudoAmi", "max" + k); await a.click("#ajoutAmi button"); await b.waitForSelector("text=1 demande d'ami"); await b.click("#compte"); await b.click("[data-accepter]"); await b.click("#versAccueil"); await a.click("#versAccueil");
+      const recus = []; a.on("response", async (r) => { if (r.url().endsWith("/api/defi")) recus.push(await r.json().catch(() => null)); });
+      const textes = [[], []];
+      const joue = async (p, l, x) => { for (let i = 1; i <= 20; i++) { await q(p, i); textes[x].push(await p.textContent(".question")); await p.click(`[data-choix="${(i + x) % 4}"]`); await p.waitForSelector("#suivante");
+        // page rechargée en plein défi : on reprend à la question suivante, sans pouvoir rejouer
+        if (!x && i === 3) { await photo(p, "defi", true); await p.reload(); await p.click("text=Reprendre à la question 4"); } else await p.click("#suivante"); } await p.waitForSelector(".recap"); };
+      await a.click("#versDefi"); await b.click("#versDefi"); await Promise.all([joue(a, [], 0), joue(b, [], 1)]);
+      assert.deepEqual(textes[0], textes[1]); assert.ok(recus.length > 15 && recus.every((r) => !r?.question || !("bon" in r.question || "reponse" in r.question || "e" in r.question)), "la réponse part avant d'avoir joué");
+      await photo(a, "defi-fin"); await a.click("#versClassement"); await a.waitForSelector("text=Les 50 premiers"); assert.equal(await a.locator(".rangs .moi").count(), 1); await photo(a, "classement", true);
+      await b.click("#versClassement"); await b.waitForSelector("text=Les 50 premiers"); await large(b, "classement mobile"); await photo(b, "classement-mobile", true);
+      await a.click("#versAccueil"); await a.click("#recompense"); await a.waitForSelector("text=Reçue. Total : 10"); await a.waitForSelector("text=Défi du jour terminé"); await photo(a, "jour-fini"); await b.click("#versAccueil"); await b.waitForSelector("#recompense"); await photo(b, "jour-fini-mobile");
+      await a.click("#compte"); await a.waitForSelector(".contours"); assert.ok(await a.isDisabled('[data-contour="1"]')); await photo(a, "contours", true); await b.click("#compte"); await b.waitForSelector(".contours"); await large(b, "contours mobile");
     },
   };
   await parcours[quoi](); assert.deepEqual(erreurs, []); console.log(quoi, "ok"); await nav.close();

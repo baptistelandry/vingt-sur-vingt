@@ -5,10 +5,10 @@ const esc = (s) => String(s).replace(/« /g, "«\u00a0").replace(/ ([»:?;!%])/g
 const txt = (s) => esc(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (x) => `<sup>${[...x].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹⁻".indexOf(c)).map((i) => (i > 9 ? "−" : i)).join("")}</sup>`).replace(/[₀-₉]+/g, (x) => `<sub>${[...x].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).join("")}</sub>`);
 const lit = (k, d) => { try { return JSON.parse(localStorage.getItem("vsv-" + k)) ?? d; } catch { return d; } };
 const garde = (k, v) => { try { localStorage.setItem("vsv-" + k, JSON.stringify(v)); } catch {} };
-const { NIVEAUX, NB, DOMAINES, points } = Regles;
+const { NIVEAUX, NB, DOMAINES, points, LIGUES, CADRES } = Regles;
 const COULEURS = ["Rouge", "Bleu", "Vert", "Violet", "Ocre", "Gris"];
 const PHOTO = /^[\w-]{20}$/;
-const pastille = (av, n, ph) => `<span class="pastille c${av}" aria-hidden="true">${PHOTO.test(ph || "") ? `<img src="/photo/${ph}.jpg" alt="" width="256" height="256">` : esc([...(n || "?")][0].toUpperCase())}</span>`;
+const pastille = (av, n, ph, cd) => `<span class="pastille c${av}${cd > 0 ? ` k${+cd | 0}` : ""}" aria-hidden="true">${PHOTO.test(ph || "") ? `<img src="/photo/${ph}.jpg" alt="" width="256" height="256">` : esc([...(n || "?")][0].toUpperCase())}</span>`;
 const MODES = [["0", "Entraînement"], ["1", "Solo"], ["2", "1 v 1"], ["3", "1 v 1 v 1"], ["4", "4 joueurs"], ["5", "5 joueurs et +"]];
 const MIN_FOULE = 5, MAX_FOULE = 100;
 const CLES = Object.keys(DOMAINES);
@@ -20,6 +20,8 @@ garde("vues2", [...vues]); try { localStorage.removeItem("vsv-vues"); } catch {}
 // anciens records sur 150 points par question, ramenés une fois au nouveau barème sur 100
 const records = lit("records2", null) || Object.fromEntries(Object.entries(lit("records", {})).map(([k, r]) => [k, { ...r, p: Math.round((r.p * 2) / 3) }]));
 garde("records2", records);
+// la vitesse compte davantage depuis le barème 3 : les records repartent de zéro
+if (lit("bareme", 2) < 3) { for (const k in records) delete records[k]; garde("records2", records); garde("bareme", 3); }
 let son = lit("son", true);
 let salle = null;    // { room, code, hote, pairs, ma, cap, pret, fait }
 let hall = null;     // salon commun qui liste les parties ouvertes
@@ -47,7 +49,7 @@ let finAnnonce;
 const annonce = (t) => { $("#annonce").textContent = t; clearTimeout(finAnnonce); finAnnonce = setTimeout(() => ($("#annonce").textContent = ""), 4500); };
 
 /* ---------- plateau ---------- */
-const pupitre = (p, tag = "div", attr = "") => `<${tag} ${attr} class="pupitre ${p.vide ? "vide" : ""} ${p.moi ? "moi" : ""} ${p.parti ? "parti" : ""} ${p.humeur || ""}"><div class="boite">${pastille(p.av || 0, p.vide ? "" : p.n, p.ph)}<b>${esc(p.n)}</b><span class="gros">${esc(p.score)}</span><small>${esc(p.note || "")}</small></div></${tag}>`;
+const pupitre = (p, tag = "div", attr = "") => `<${tag} ${attr} class="pupitre ${p.vide ? "vide" : ""} ${p.moi ? "moi" : ""} ${p.parti ? "parti" : ""} ${p.humeur || ""}"><div class="boite">${pastille(p.av || 0, p.vide ? "" : p.n, p.ph, p.cd)}<b>${esc(p.n)}</b><span class="gros">${esc(p.score)}</span><small>${esc(p.note || "")}</small></div></${tag}>`;
 const scene = (titre, ps, compact) => `<section class="scene ${compact ? "compact" : ""}">${titre ? `<div class="titre">${titre}</div>` : ""}${ps.length ? `<div class="pupitres">${ps.map((p) => pupitre(p)).join("")}</div>` : ""}</section>`;
 const escalier = (n, actif = true) => `<fieldset><legend>Niveau <span id="nomNiveau">${n} : ${NIVEAUX[n - 1]}</span></legend><div class="escalier">${NIVEAUX.map((x, i) => `<button type="button" data-niveau="${i + 1}" class="${i + 1 < n ? "sous" : ""}" aria-pressed="${i + 1 === n}" aria-label="Niveau ${i + 1}, ${x}" ${actif ? "" : "disabled"}>${i + 1}</button>`).join("")}</div></fieldset>`;
 const segments = (titre, nom, choix, actuel, classe = "") => `<fieldset><legend>${titre}</legend><div class="modes ${classe}">${choix.map(([v, t]) => `<button type="button" data-${nom}="${v}" aria-pressed="${String(v) === String(actuel)}">${t}</button>`).join("")}</div></fieldset>`;
@@ -69,8 +71,9 @@ let vueActuelle = "";
 function accueil(erreur = "") {
   enJeu(false); vueActuelle = "accueil"; document.body.style.removeProperty("--fondJeu");
   vue.innerHTML = `<div class="cadre haut"><h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
+  <section class="jour" id="jour" aria-label="Aujourd'hui" ${etat.comptes ? "" : "hidden"}></section>
   <div class="prepare"><section class="panneau">
-    ${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}
+    ${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}
     ${segments("Mode de jeu", "mode", MODES, moi.mode, "grille")}
     <p class="petit" id="aideMode"></p>
     <div class="champ" id="zoneFoule"><label for="foule">Nombre de joueurs, de ${MIN_FOULE} à ${MAX_FOULE}</label><div class="foule"><input type="range" id="foule" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}"><input type="number" id="fouleNb" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}" inputmode="numeric" aria-label="Nombre de joueurs"></div></div>
@@ -83,7 +86,7 @@ function accueil(erreur = "") {
     <section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section>
     <section><h2>Vos amis</h2><div id="amisAccueil"></div></section>
   </div>`;
-  majAccueil(); ecouteHall(); amisAccueil();
+  majAccueil(); ecouteHall(); amisAccueil(); blocJour();
 }
 function majAccueil() {
   appuie("mode", moi.mode); appuie("libre", moi.libre); appuie("ouverte", moi.ouverte);
@@ -112,7 +115,7 @@ function appliqueCompte() {
   if (etat.moi) { moi.n = etat.moi.pseudo; moi.av = etat.moi.couleur; garde("moi", moi); }
   $("#compte").textContent = etat.moi ? etat.moi.pseudo : "Compte";
 }
-const ligneAmi = (a, boutons) => `<li><span class="ami">${pastille(a.couleur, a.pseudo, a.photo)}<span><b>${esc(a.pseudo)}</b>${"enLigne" in a ? `<small class="${a.enLigne ? "la" : ""}">${a.enLigne ? "En ligne" : "Hors ligne"}</small>` : ""}</span></span><span class="rang">${boutons}</span></li>`;
+const ligneAmi = (a, boutons) => `<li><span class="ami">${pastille(a.couleur, a.pseudo, a.photo, a.cadre)}<span><b>${esc(a.pseudo)}</b>${"enLigne" in a ? `<small class="${a.enLigne ? "la" : ""}">${a.enLigne ? "En ligne" : "Hors ligne"}</small>` : ""}</span></span><span class="rang">${boutons}</span></li>`;
 async function amisAccueil() {
   const z = $("#amisAccueil");
   if (!etat.moi) { z.innerHTML = etat.comptes ? `<p>Créez un compte pour ajouter votre photo, garder vos statistiques et inviter vos amis.</p><button class="bouton clair" id="versCompte" type="button">Créer un compte</button>` : "<p>Les comptes ne sont pas encore activés sur ce site. Vous pouvez jouer sans.</p>"; return; }
@@ -130,18 +133,18 @@ async function compte() {
     vue.innerHTML = `<div class="cadre haut etroit"><h1>${creation ? "Créer un compte" : "Se connecter"}</h1><section class="panneau"><form id="${creation ? "inscription" : "connexion"}" class="formulaire">
       <label class="champ"><span>Pseudo</span><input id="cPseudo" maxlength="14" autocomplete="username" required value="${esc(moi.n)}"></label>
       <label class="champ"><span>Mot de passe</span><input id="cMdp" type="password" maxlength="100" autocomplete="${creation ? "new-password" : "current-password"}" required ${creation ? 'minlength="8"' : ""}></label>
-      ${creation ? "<p class=\"petit\">Au moins 8 caractères. Aucune adresse e-mail n'est demandée : notez bien votre mot de passe, il ne pourra pas être récupéré.</p>" : ""}
+      ${creation ? "<p class=\"petit\">Au moins 8 caractères. Aucune adresse e-mail n'est demandée : notez bien votre mot de passe, il ne pourra pas être récupéré. Si vous jouez le défi du jour, votre pseudo apparaîtra dans le classement public.</p>" : ""}
       <p class="erreur" id="erreurCompte" role="alert"></p><button class="bouton fort">${creation ? "Créer mon compte" : "Me connecter"}</button></form>
       <div class="rang"><button class="bouton clair" id="bascule" type="button">${creation ? "J'ai déjà un compte" : "Créer un compte"}</button><button class="bouton clair" id="versAccueil" type="button">Menu principal</button></div></section></div>`;
     return;
   }
-  let p;
-  try { p = await api("profil", {}); } catch (e) { annonce(e.message); return accueil(); }
+  let p, k;
+  try { [p, k] = await Promise.all([api("profil", {}), api("contours", {})]); } catch (e) { annonce(e.message); return accueil(); }
   if (vueActuelle !== "compte") return;
   const pc = p.parties ? Math.round((p.bonnes / (p.parties * NB)) * 100) : 0;
   const dom = p.domaines.filter((d) => DOMAINES[d.d] && d.total).map((d) => ({ ...d, t: Math.round((d.ok / d.total) * 100) })).sort((a, b) => b.t - a.t);
   const chiffre = (v, t) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
-  vue.innerHTML = `<div class="cadre haut"><div class="identite grand">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo)}<div><h1>${esc(etat.moi.pseudo)}</h1>
+  vue.innerHTML = `<div class="cadre haut"><div class="identite grand">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<div><h1>${esc(etat.moi.pseudo)}</h1>
       <div class="rang"><button class="bouton" id="prendrePhoto" type="button">Prendre une photo</button><button class="bouton clair" id="choisirPhoto" type="button">Choisir une image</button>${etat.moi.photo ? '<button class="lien" id="retirePhoto" type="button">Retirer ma photo</button>' : ""}</div>
       <p class="petit" id="retourPhoto" role="status">Votre photo est visible par toutes les personnes avec qui vous jouez.</p><input type="file" id="fichier" accept="image/*" hidden><input type="file" id="fichierCamera" accept="image/*" capture="user" hidden></div></div>
     <dl class="chiffres">${chiffre(p.parties, "Manches jouées")}${chiffre(`${p.victoires}/${p.duels}`, "Victoires à plusieurs")}${chiffre(pc + " %", "Bonnes réponses")}${chiffre(p.record, "Meilleur score")}</dl></div>
@@ -151,8 +154,9 @@ async function compte() {
       <ul class="liste">${p.amis.map((a) => ligneAmi(a, `<span class="petit">${a.victoires} victoire${a.victoires > 1 ? "s" : ""}, record ${a.record}</span><button class="lien" type="button" data-retirer="${a.id}" aria-label="Retirer ${esc(a.pseudo)}">Retirer</button>`)).join("") || "<li>Aucun ami pour l'instant.</li>"}</ul>
       ${p.envoyees.length ? `<h3>Demandes envoyées</h3><ul class="liste">${p.envoyees.map((a) => ligneAmi(a, `<button class="lien" type="button" data-retirer="${a.id}">Annuler</button>`)).join("")}</ul>` : ""}</section>
     <section><h2>Réussite par catégorie</h2>${dom.length ? `<ul class="barres">${dom.map((d) => `<li><span>${DOMAINES[d.d]}</span><i><b style="width:${d.t}%;background:${COULEUR[d.d]}"></b></i><span>${d.t} %</span></li>`).join("")}</ul>` : "<p>Jouez une première manche pour voir vos points forts.</p>"}</section>
-    <section><h2>Dernières manches</h2><ul class="liste">${p.dernieres.map((x) => `<li><span><b>Niveau ${x.niveau}</b>, ${x.libre ? "réponses écrites" : "choix multiples"}<small>${new Date(x.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, ${x.nb === 1 ? "solo" : `${x.nb} joueurs${x.gagne ? ", gagnée" : ""}`}</small></span><span><b>${x.score}</b> points, ${x.bonnes}/20</span></li>`).join("") || "<li>Aucune manche enregistrée.</li>"}</ul></section>
+    <section><h2>Dernières manches</h2><ul class="liste">${p.dernieres.map((x) => `<li><span><b>${x.niveau ? `Niveau ${x.niveau}` : "Défi du jour"}</b>, ${x.libre ? "réponses écrites" : "choix multiples"}<small>${new Date(x.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, ${x.nb === 1 ? "solo" : `${x.nb} joueurs${x.gagne ? ", gagnée" : ""}`}</small></span><span><b>${x.score}</b> points, ${x.bonnes}/20</span></li>`).join("") || "<li>Aucune manche enregistrée.</li>"}</ul></section>
     <section><h2>Réglages du compte</h2><fieldset><legend>Ma couleur</legend><div class="avatars">${COULEURS.map((m, i) => `<button type="button" data-av="${i}" aria-pressed="${i === etat.moi.couleur}" aria-label="${m}">${pastille(i, etat.moi.pseudo)}</button>`).join("")}</div></fieldset>
+      <fieldset><legend>Contour de ma photo</legend><p class="petit">Vous avez ${nombre(k.etoiles)} étoile${s_(k.etoiles)}. Vous en gagnez chaque jour où vous jouez, et davantage si vous jouez plusieurs jours d'affilée.</p><div class="contours">${CADRES.map(([n, prix], i) => { const a = k.acquis.includes(i); return `<button type="button" data-contour="${i}" aria-pressed="${i === k.choisi}" ${a || k.etoiles >= prix ? "" : "disabled"}>${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, i)}<span>${n}<small>${i === k.choisi ? "Porté" : a ? "Acquis" : `${prix} étoiles`}</small></span></button>`; }).join("")}</div></fieldset>
       <div class="rang"><button class="bouton" id="versAccueil" type="button">Menu principal</button><button class="bouton clair" id="deconnexion" type="button">Me déconnecter</button></div>
       <details><summary>Supprimer mon compte</summary><form id="suppression" class="formulaire"><p>Votre compte, vos statistiques et vos amis seront effacés définitivement.</p><label class="champ"><span>Mot de passe</span><input id="sMdp" type="password" autocomplete="current-password" required></label><p class="erreur" id="erreurSup" role="alert"></p><button class="bouton clair">Supprimer définitivement</button></form></details></section>
   </div>`;
@@ -189,7 +193,7 @@ function propre(p) {
   const x = p.presence || {}, g = x.g && typeof x.g === "object" ? x.g : null, rep = [];
   // réponses r0, r1… envoyées une par une
   for (let i = 0, r; i < NB && Array.isArray(r = x["r" + i]); i++) rep.push([typeof r[0] === "string" ? r[0].slice(0, 60) : Number.isInteger(r[0]) ? r[0] : -1, Math.min(1, Math.max(0, +r[1] || 0))]);
-  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
+  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", cd: entier(x.cd, 0, CADRES.length - 1), pr: entier(x.pr, 0, NB), hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
     a: rep,
     g: g && typeof g.id === "string" && typeof g.s === "string" && Array.isArray(g.pl) ? { id: g.id, s: g.s.slice(0, 40), l: entier(g.l, 1, 10), o: Regles.options(g.o), pl: g.pl.slice(0, MAX_FOULE).map(String) } : null };
 }
@@ -202,7 +206,7 @@ function verifie(p) {
   if (p.presence) verifiees.set(p.presence, x);
   return x;
 }
-const photoDe = () => etat.moi?.photo || null;
+const photoDe = () => etat.moi?.photo || null, cadreDe = () => etat.moi?.cadre || null;
 async function entre(code, creer) {
   if (vueActuelle !== "accueil") accueil();
   if (!moi.n) { $("#code").value = creer ? "" : code; accueilErreur("Choisissez d'abord un pseudo."); $("#pseudo").focus(); return; }
@@ -217,7 +221,7 @@ async function entre(code, creer) {
   if (jeton !== jetonEntree) return room.leave();
   annonce("");
   const s = (salle = { room, code, hote: creer, pairs: [], cap: moi.mode === 5 ? moi.foule : Math.max(2, moi.mode), niveau: moi.niveau, cats: moi.cats, libre: moi.libre, ouverte: moi.ouverte, w: 0, vu: creer, admis: creer });
-  if (creer) room.presence({ n: moi.n, av: moi.av, ph: photoDe(), h: true, ...reglagesDe(s), w: 0 });
+  if (creer) room.presence({ n: moi.n, av: moi.av, ph: photoDe(), cd: cadreDe(), h: true, ...reglagesDe(s), w: 0 });
   room.onPeers((peers) => { if (salle === s) { s.pairs = peers.map(verifie); synchro(); } });
   if (!creer) setTimeout(() => { if (salle === s && !s.admis) { quitte(); accueilErreur(`Aucune partie avec le code ${code}.`); } }, 6000);
   attente();
@@ -235,7 +239,7 @@ function synchro() {
     if (!h) return;
     if (js.length >= h.cap) { quitte(); accueilErreur("Cette partie est déjà complète."); return; }
     s.admis = true;
-    s.room.presence({ n: moi.n, av: moi.av, ph: photoDe(), w: 0 });
+    s.room.presence({ n: moi.n, av: moi.av, ph: photoDe(), cd: cadreDe(), w: 0 });
   }
   // l'hôte est parti : le premier joueur restant prend le relais
   if (hotes.length) s.cap = s.hote ? s.cap : hotes[0].cap;
@@ -272,7 +276,7 @@ function attente() {
   const s = salle, js = joueurs(), peut = s.hote && js.length >= 2;
   const foule = s.cap > 4, ps = foule ? [] : Array.from({ length: Math.max(s.cap, js.length) }, (_, i) => js[i] ? { ...js[i], score: js[i].w, note: js[i].hote ? "Hôte" : "Prêt" } : { vide: true, n: "Place libre", score: "–" });
   vueActuelle = "attente"; document.body.style.removeProperty("--fondJeu");
-  const html = scene(`<p>${s.ouverte ? "Partie ouverte" : "Partie fermée"}, code</p><div class="code">${esc(s.code)}</div><p>${s.admis ? (s.ouverte ? "Tout le monde peut entrer depuis l'accueil, ou avec ce code." : "Seules les personnes qui ont ce code ou le lien peuvent entrer.") : "Recherche de la partie…"}</p>`, ps) + (foule ? `<div class="cadre foules"><h2>${js.length} joueur${js.length > 1 ? "s" : ""} sur ${s.cap}</h2><ul class="jetons">${js.map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph)}<span>${esc(j.n)}${j.hote ? "<small>Hôte</small>" : ""}</span></li>`).join("")}</ul></div>` : "") +
+  const html = scene(`<p>${s.ouverte ? "Partie ouverte" : "Partie fermée"}, code</p><div class="code">${esc(s.code)}</div><p>${s.admis ? (s.ouverte ? "Tout le monde peut entrer depuis l'accueil, ou avec ce code." : "Seules les personnes qui ont ce code ou le lien peuvent entrer.") : "Recherche de la partie…"}</p>`, ps) + (foule ? `<div class="cadre foules"><h2>${js.length} joueur${js.length > 1 ? "s" : ""} sur ${s.cap}</h2><ul class="jetons">${js.map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph, j.cd)}<span>${esc(j.n)}${j.hote ? "<small>Hôte</small>" : ""}</span></li>`).join("")}</ul></div>` : "") +
     `<div class="cadre salle">${s.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}${visibilite(s.ouverte)}</section>${mosaique(s.cats)}` : `<section><h2>Niveau ${s.niveau}, ${NIVEAUX[s.niveau - 1].toLowerCase()}</h2><p>${s.libre ? "Vous écrirez vos réponses." : "Quatre choix par question."} Catégories : ${esc(nomCats(s.cats))}.</p></section>`}
     <section class="actions">${s.hote ? `<button class="bouton fort" id="lancer" ${peut && s.cats.length ? "" : "disabled"}>${!s.cats.length ? "Choisissez une catégorie" : peut ? `Lancer la manche à ${js.length}` : "En attente d'un adversaire"}</button>` : `<p><b>${s.enCours ? "Une manche est en cours. Vous jouerez la prochaine." : "L'hôte règle la partie et lance la manche."}</b></p>`}
     <div class="rang"><button class="bouton clair" id="copierLien">Copier le lien d'invitation</button><button class="bouton clair" id="copier">Copier le code</button><button class="bouton clair" id="quitter">Menu principal</button></div><div id="inviter"></div></section></div>`;
@@ -314,8 +318,8 @@ const fermeDialogue = () => { if (dialogue.open) dialogue.close(); };
 const enJeu = (oui) => ($("#menu").hidden = !oui);
 function demandeMenu() {
   if (!partie || partie.phase === "fin") return quitte();
-  $("#confirmeTexte").textContent = salle ? "Vous quitterez la partie. Les autres joueurs continueront sans vous." : "Votre manche en cours sera perdue.";
-  partie.pause = salle ? 0 : performance.now(); // en solo, le chronomètre s'arrête
+  $("#confirmeTexte").textContent = partie.defi ? "Votre défi est gardé et vous pourrez le reprendre aujourd'hui. Le temps de la question en cours continue de passer." : salle ? "Vous quitterez la partie. Les autres joueurs continueront sans vous." : "Votre manche en cours sera perdue.";
+  partie.pause = salle || partie.defi ? 0 : performance.now(); // en solo, le chronomètre s'arrête
   dialogue.showModal();
 }
 dialogue.addEventListener("close", () => { if (partie?.pause) { partie.debut += performance.now() - partie.pause; partie.pause = 0; } });
@@ -335,9 +339,9 @@ async function demarre(g) {
   if (salle) salle.fait = g.id;
   const jeton = ++preparation, qs = await charge(g, jeton);
   if (!qs || jeton !== preparation) return;
-  const eux = salle ? g.pl.map((id) => { const p = salle.pairs.find((x) => x.peer === id); return { peer: id, n: p?.n || "Joueur", av: p?.av || 0, ph: p?.ph || "", moi: id === salle.ma }; }) : [{ peer: "moi", n: moi.n || "Vous", av: moi.av, ph: photoDe(), moi: true }];
+  const eux = salle ? g.pl.map((id) => { const p = salle.pairs.find((x) => x.peer === id); return { peer: id, n: p?.n || "Joueur", av: p?.av || 0, ph: p?.ph || "", cd: p?.cd || 0, moi: id === salle.ma }; }) : [{ peer: "moi", n: moi.n || "Vous", av: moi.av, ph: photoDe(), cd: cadreDe(), moi: true }];
   partie = { id: g.id, graine: g.s, niveau: g.l, opts: g.o, qs, eux, rep: [], i: 0, phase: "pose", cache: {}, notes: new Map(), entraine: !!g.entraine };
-  salle?.room.presence({ rid: g.id, ...Object.fromEntries(Array.from({ length: NB }, (_, i) => ["r" + i, null])) });
+  salle?.room.presence({ rid: g.id, pr: 0, ...Object.fromEntries(Array.from({ length: NB }, (_, i) => ["r" + i, null])) });
   publieHall();
   scrollTo(0, 0);
   pose();
@@ -378,9 +382,9 @@ const bonnes = (j) => { let t = 0; for (let i = 0; i < NB; i++) t += gain(j, i) 
 function pose() {
   const p = partie, q = p.qs[p.i];
   enJeu(true);
-  p.phase = "pose"; p.debut = performance.now();
+  p.phase = "pose"; p.debut = performance.now() - (p.avance || 0);
   vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d]);
-  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${embleme(q.d)}${esc(DOMAINES[q.d])}</span><span>${p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.niveau}</span><span>Question ${p.i + 1}/${NB}</span></div>
+  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${embleme(q.d)}${esc(DOMAINES[q.d])}</span><span>${p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${NB}</span></div>
   ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
   ${q.fig ? `<div class="figure" style="max-width:${Figures.largeur(q.fig)}px">${Figures.enonce(q.fig)}</div>` : ""}
   ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>`
@@ -396,13 +400,28 @@ function tic() {
   if (!p || p.pause || p.phase === "fin") return;
   const d = p.qs[p.i].duree * 1000, t = performance.now() - p.debut, reste = Math.max(0, 1 - t / d);
   montreTemps(p, reste, Math.ceil((d - t) / 1000));
-  if (p.phase === "vu") return;
+  if (p.phase === "vu") {
+    if (salle) { const [n, tot, faut] = prets(p), b = $("#pret"), t = p.pret ? `${n}/${tot} prêts` : n ? `Suivant (${n}/${tot} prêts)` : "Suivant"; if (b && b.textContent !== t) b.textContent = t; if (n >= faut) avance(); }
+    return;
+  }
+  if (p.defi && p.phase === "attend") return; // la correction arrive du serveur
   const autres = p.eux.filter((j) => !j.moi && present(j));
   // les autres ont déjà avancé (onglet endormi) : on rattrape sans les faire attendre.
   // Il en faut un tiers, pour qu'un seul joueur ne puisse pas presser toute la salle.
   if (p.phase === "pose" && autres.length && autres.filter((j) => reponses(j).length > p.i + 1).length * 3 >= autres.length) repond(-1);
   if (p.phase === "pose" && !reste) repond($("#reponse")?.value.trim() || -1);
   if (p.phase === "attend" && (autres.every((j) => reponses(j).length > p.i) || t > d + 4000)) revele();
+}
+// joueurs qui ont fini de lire : tous jusqu'à quatre, les trois quarts au-delà
+function prets(p) {
+  const la = p.eux.filter(present), n = la.filter((j) => (j.moi ? p.pret : reponses(j).length > p.i + 1 || partie.index?.get(j.peer)?.pr > p.i)).length;
+  return [n, la.length, la.length > 4 ? Math.ceil(la.length * 0.75) : la.length];
+}
+function pret() {
+  const p = partie;
+  if (!p || !salle || p.phase !== "vu" || p.pret) return;
+  p.pret = true; $("#pret").disabled = true;
+  salle.room.presence({ pr: p.i + 1 }); tic();
 }
 // Le temps restant continue de défiler après la réponse. À plusieurs, une fois la
 // réponse montrée, il laisse la place au temps avant la question suivante.
@@ -426,6 +445,7 @@ function repond(c) {
   if ($("#reponse")) { for (const x of ["#reponse", "#valider", "#passer"]) $(x).disabled = true; }
   if (salle) $("#suite").textContent = "Réponse enregistrée. On attend les autres.";
   if (p.entraine) return revele();
+  if (p.defi) return corrige(p, c);
   majJeu(); tic();
 }
 function revele() {
@@ -437,15 +457,15 @@ function revele() {
   document.querySelectorAll("[data-choix]").forEach((b) => { const i = +b.dataset.choix; b.disabled = true; b.classList.remove("pris"); if (i === q.bon) b.classList.add("juste"); else if (i === c) b.classList.add("faux"); });
   const e = q.e, pts = points(q, p.rep[p.i]);
   const verdict = ok ? (p.entraine ? "Bonne réponse" : `Bonne réponse en ${(Math.round(p.mis / 100) / 10).toLocaleString("fr-FR")} s, +${pts} point${pts > 1 ? "s" : ""}`) : `${c === -1 ? "Pas de réponse" : "Raté"}. C'était : ${txt(q.reponse)}`;
-  const bouton = salle ? "" : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
+  const bouton = salle ? '<button class="bouton fort" id="pret" type="button">Suivant</button>' : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
   $("#suite").className = `suite vu ${ok ? "ok" : "non"} ${p.entraine ? "lecon" : ""}`;
   $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p></div>${bouton}`;
   // réponse écrite fausse : le serveur explique aussi ce que le joueur a écrit
   if (p.entraine && !ok && typeof c === "string") { const i = p.i; api("lecon", { s: p.graine, l: p.niveau, o: p.opts, i, rep: c }).then((x) => { if (partie === p && p.i === i && p.phase === "vu") $("#suite .colonnes").outerHTML = lecon(q, x, c); }).catch(() => {}); }
   bip(...(ok ? [523, 784] : [220, 165]));
   majJeu();
-  // à plusieurs, tout le monde a le même temps pour lire l'explication
-  if (salle) { p.lecture = Math.min(11000, 3500 + e.court.length * 40); p.finLecture = performance.now() + p.lecture; p.suite = setTimeout(avance, p.lecture); tic(); } else $("#suivante").focus({ preventScroll: true });
+  // à plusieurs : le temps de lire l'explication, ou moins si tout le monde appuie sur Suivant
+  if (salle) { p.pret = false; p.lecture = Math.min(35000, 9000 + (e.court.length + q.reponse.length) * 75); p.finLecture = performance.now() + p.lecture; p.suite = setTimeout(avance, p.lecture); tic(); } else $("#suivante").focus({ preventScroll: true });
   const bas = $("#suite").getBoundingClientRect();
   if (bas.bottom > innerHeight) scrollBy({ top: Math.min(bas.bottom - innerHeight + 16, bas.top - 70), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
@@ -458,6 +478,8 @@ function lecon(q, e, c) {
 function avance() {
   const p = partie;
   if (!p || p.phase !== "vu") return;
+  clearTimeout(p.suite);
+  if (p.defi) return suiteDefi(p);
   if (++p.i >= NB) { p.i = NB - 1; return fin(); }
   pose();
 }
@@ -477,13 +499,13 @@ const classe = (p, n) => p.eux.map((j) => ({ ...j, s: total(j, n) })).sort((a, b
 function classement(p, n, vu) {
   const l = classe(p, n), je = l.find((j) => j.moi), la = p.eux.filter(present), fait = la.filter((j) => reponses(j).length > p.i).length;
   return `<section class="scene compact"><div class="file"><p class="monRang"><b>${n ? rang(je.r) : "–"}</b><span>sur ${l.length}<small>${je.s} points</small></span></p>
-    <ol class="tete3">${n ? l.slice(0, 3).map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph)}<span><b>${esc(j.n)}</b><small>${j.s} points</small></span></li>`).join("") : ""}</ol>
+    <ol class="tete3">${n ? l.slice(0, 3).map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph, j.cd)}<span><b>${esc(j.n)}</b><small>${j.s} points</small></span></li>`).join("") : ""}</ol>
     <p class="recues">${vu ? ((b) => `${b} bonne${b > 1 ? "s" : ""} réponse${b > 1 ? "s" : ""}`)(p.eux.filter((j) => gain(j, p.i) > 0).length) : `${fait}/${la.length} réponses reçues`}</p></div></section>`;
 }
 function fin() {
   const p = partie;
   p.phase = "fin"; clearInterval(horloge); fermeDialogue(); enJeu(false);
-  if (p.entraine) { document.body.style.removeProperty("--fondJeu"); vueActuelle = "fin"; scrollTo(0, 0); return resultats(); }
+  if (p.entraine || p.defi) { document.body.style.removeProperty("--fondJeu"); vueActuelle = "fin"; scrollTo(0, 0); return resultats(); }
   const score = total(p.eux.find((j) => j.moi), NB), b = bonnes(p.eux.find((j) => j.moi));
   p.record = score > (records[p.niveau]?.p || 0);
   if (p.record) { records[p.niveau] = { p: score, b }; garde("records2", records); }
@@ -503,11 +525,11 @@ function resultats() {
   const p = partie, cl = classe(p, NB).map((j) => ({ ...j, b: bonnes(j) })), foule = cl.length > 4;
   const max = cl[0].s, gagnants = cl.filter((j) => j.s === max), je = cl.find((j) => j.moi), seul = cl.length === 1;
   const titre = seul ? `${je.b} sur 20` : gagnants.length > 1 ? "Égalité" : gagnants[0].moi ? "Vous gagnez la manche" : `${gagnants[0].n} gagne la manche`;
-  const sous = p.entraine ? `Entraînement au niveau ${p.niveau}. Relisez les explications ci-dessous.` : seul ? `${je.s} points au niveau ${p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.niveau}, ${NIVEAUX[p.niveau - 1]}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
+  const sous = p.entraine ? `Entraînement au niveau ${p.niveau}. Relisez les explications ci-dessous.` : p.defi ? `${je.s} points au défi du jour. Ils comptent pour le classement de la semaine et pour votre ligue.` : seul ? `${je.s} points au niveau ${p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.niveau}, ${NIVEAUX[p.niveau - 1]}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
   const s = salle, peut = s && joueurs().length >= 2;
-  const actions = !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${p.niveau < 10 ? `<button class="bouton" id="monter">Passer au niveau ${p.niveau + 1}</button>` : ""}`
+  const actions = p.defi ? '<button class="bouton fort" id="versClassement" type="button">Voir le classement</button>' : !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${p.niveau < 10 ? `<button class="bouton" id="monter">Passer au niveau ${p.niveau + 1}</button>` : ""}`
     : s.hote ? `<button class="bouton fort" id="lancer" ${peut && s.cats.length ? "" : "disabled"}>${!s.cats.length ? "Choisissez une catégorie" : peut ? "Lancer une autre manche" : "En attente d'un adversaire"}</button>` : "<p>L'hôte peut lancer une autre manche.</p>";
-  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20 justes`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
+  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20 justes`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph, j.cd)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
     `<div class="cadre salle">${s?.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}</section>${mosaique(s.cats)}` : ""}<section class="actions"><div class="rang">${actions}<button class="bouton clair" id="quitter">Menu principal</button></div>
     ${s && !foule ? `<p>Manches gagnées : ${joueurs().map((j) => `${esc(j.n)} ${j.w}`).join(", ")}</p>` : ""}</section>
     <section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Regles.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span>${q.figs ? `<div class="mini">${q.fig ? `<div>${Figures.enonce(q.fig)}</div>` : ""}<div>${Figures.choix(q.figs[q.bon], q.reponse)}</div></div>` : ""}<strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(q.e.court)}</p></div></li>`; }).join("")}</ol></section></div>`;
@@ -520,6 +542,80 @@ async function solo(n, o = moi, entraine = false) {
   solo.occupe = true; const jeton = preparation;
   try { const g = await nouvelle(n, { cats: [...o.cats], libre: o.libre }); if (jeton === preparation && !salle) demarre({ ...g, entraine }); }
   catch (e) { annonce(e.message); } finally { solo.occupe = false; }
+}
+
+/* ---------- défi du jour : corrigé et chronométré par le serveur ---------- */
+async function insiste(nom, corps, encore) {
+  for (let e = 0; ; e++) {
+    try { return await api(nom, corps); } catch (x) { if (e === 3 || !encore()) throw x; await new Promise((ok) => setTimeout(ok, 800 * (e + 1))); }
+  }
+}
+async function defi() {
+  if (defi.occupe || salle) return;
+  defi.occupe = true; const jeton = ++preparation;
+  vueActuelle = "charge"; enJeu(true);
+  vue.innerHTML = '<div class="cadre etroit attente" role="status"><h1>Votre défi arrive</h1><p>Un instant.</p></div>';
+  try {
+    const r = await insiste("defi", {}, () => jeton === preparation);
+    if (jeton !== preparation) return;
+    partie = { id: "defi-" + r.jour, defi: true, jour: r.jour, niveau: 0, opts: {}, qs: [], rep: r.rep, i: 0, phase: "pose", cache: {}, notes: new Map(), eux: [{ peer: "moi", n: moi.n || "Vous", av: moi.av, ph: photoDe(), cd: cadreDe(), moi: true }] };
+    scrollTo(0, 0); ouvreDefi(partie, r);
+  } catch (e) { if (jeton === preparation) { quitte(); annonce(e.message); } } finally { defi.occupe = false; }
+}
+function ouvreDefi(p, r) {
+  r.qs.forEach((x, i) => (p.qs[i] = x)); p.rep = r.rep;
+  if (r.fini) { p.i = NB - 1; return fin(); }
+  p.i = r.i; p.qs[r.i] = r.question; p.avance = r.ecoule;
+  pose();
+}
+const perdu = (p) => { if (partie === p) { quitte(); annonce("Connexion perdue. Votre défi est gardé : reprenez-le depuis l'accueil."); } };
+async function corrige(p, c) {
+  $("#suite").textContent = "Correction…"; tic();
+  try {
+    const r = await insiste("defiRepond", { jour: p.jour, i: p.i, c }, () => partie === p);
+    if (partie !== p) return;
+    p.qs[p.i] = r.question; p.rep[p.i] = r.rep; p.mis = r.rep[1] * r.question.duree * 1000;
+    revele();
+  } catch { perdu(p); }
+}
+async function suiteDefi(p) {
+  if (p.charge) return;
+  p.charge = true; if ($("#suivante")) $("#suivante").disabled = true;
+  try { const r = await insiste("defi", { jour: p.jour }, () => partie === p); if (partie === p) ouvreDefi(p, r); } catch { perdu(p); } finally { p.charge = false; }
+}
+
+/* ---------- aujourd'hui, classement et face à face ---------- */
+const s_ = (n) => (n > 1 ? "s" : ""), nombre = (n) => n.toLocaleString("fr-FR");
+const badge = (i) => `<span class="ligue l${i}">${LIGUES[i][0]}</span>`;
+async function blocJour() {
+  if (!etat.comptes) return;
+  const texte = "<h2>Défi du jour</h2><p>Vingt questions du niveau 1 au niveau 10, les mêmes pour tous. Un seul essai.</p>", cl = '<button class="bouton clair" id="versClassement" type="button">Classement</button>';
+  if (!etat.moi) { $("#jour").innerHTML = `<div class="defi">${texte}<div class="rang"><button class="bouton fort" id="versCompte" type="button">Créer un compte pour jouer</button>${cl}</div></div>`; return; }
+  let j;
+  try { j = await api("jour", {}); } catch (e) { if ($("#jour")) $("#jour").textContent = e.message; return; }
+  if (!$("#jour")) return;
+  const d = j.defi, r = j.recompense, suivante = LIGUES[j.ligue.i + 1];
+  $("#jour").innerHTML = `<div class="defi">${d.fini ? `<h2>Défi du jour terminé</h2><p>${d.score} points, ${d.bonnes}/20. Le prochain arrive à minuit.</p>` : texte}<div class="rang">${d.fini ? '<button class="bouton" id="versDefi" type="button">Revoir mes réponses</button>' : `<button class="bouton fort" id="versDefi" type="button">${d.i ? `Reprendre à la question ${d.i + 1}` : "Jouer le défi"}</button>`}${cl}</div></div>
+    <dl><div><dt>Jours d'affilée</dt><dd>${j.serie}</dd><dd class="note">${j.joue ? "Journée validée" : j.serie ? "Jouez aujourd'hui pour continuer" : "Terminez une manche pour commencer"}</dd></div>
+    <div><dt>Récompense du jour</dt><dd>${r.etoiles} étoiles</dd><dd class="note">${r.prise ? `Reçue. Total : ${nombre(j.etoiles)}` : j.joue ? '<button class="bouton" id="recompense" type="button">Recevoir</button>' : "Après une manche terminée"}</dd></div>
+    <div><dt>Ligue</dt><dd>${badge(j.ligue.i)}</dd><dd class="note">${nombre(j.ligue.points)} points${suivante ? `, ${suivante[0]} à ${nombre(suivante[1])}` : ""}</dd></div></dl>`;
+}
+const jourCourt = (j) => new Date(j + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+async function pageClassement() {
+  let c, r;
+  try { [c, r] = await Promise.all([api("classement", {}), etat.moi ? api("rivaux", {}) : null]); } catch (e) { return annonce(e.message); }
+  if (partie || salle || vueActuelle === "charge") return;
+  vueActuelle = "classement"; enJeu(false); document.body.style.removeProperty("--fondJeu"); scrollTo(0, 0);
+  const l = (x) => `<li class="${x.moi ? "moi" : ""}"><span class="r">${rang(x.rang)}</span>${pastille(x.couleur, x.pseudo, "", x.cadre)}<b>${esc(x.pseudo)}</b>${badge(x.ligue)}<strong>${nombre(x.score)}</strong></li>`;
+  const duel = (a) => {
+    const n = a.gagnes + a.perdus + a.nuls, e = r.semaine - a.semaine, bilan = !n ? "Aucune manche ensemble pour l'instant" : a.gagnes > a.perdus ? "Vous menez" : a.gagnes < a.perdus ? `${esc(a.pseudo)} mène` : "Égalité parfaite";
+    return `<li><span class="ami">${pastille(a.couleur, a.pseudo, a.photo, a.cadre)}<span><b>${esc(a.pseudo)}</b><small>${bilan}${a.nuls ? `, ${a.nuls} égalité${s_(a.nuls)}` : ""}</small></span></span><span class="duel"><b>${a.gagnes} – ${a.perdus}</b><small>Semaine : ${e ? `${nombre(Math.abs(e))} point${s_(Math.abs(e))} ${e > 0 ? "d'avance" : "de retard"}` : "à égalité"}</small></span></li>`;
+  };
+  vue.innerHTML = `<div class="cadre haut"><h1>Classement de la semaine</h1><p class="sousTitre">Du ${jourCourt(c.du)} au ${jourCourt(c.au)}, tous les joueurs du site. Seuls les points du défi du jour comptent.</p><div class="rang retour"><button class="bouton clair" id="versAccueil" type="button">Menu principal</button></div></div>
+  <div class="cadre deux"><section><h2>Les 50 premiers</h2>${c.tete.length ? `<ol class="rangs ligues">${c.tete.map(l).join("")}</ol>` : "<p>Personne n'a encore joué cette semaine. La première place est libre.</p>"}
+      ${c.je && c.je.rang > 50 ? `<h3>Votre place sur ${nombre(c.nb)}</h3><ol class="rangs ligues">${l(c.je)}</ol>` : ""}${c.avant.length ? `<h3>Podium de la semaine dernière</h3><ol class="rangs ligues">${c.avant.map(l).join("")}</ol>` : ""}</section>
+    <section><h2>Face à face avec vos amis</h2>${!r ? '<p>Créez un compte et ajoutez vos amis pour suivre vos duels.</p><button class="bouton clair" id="versCompte" type="button">Créer un compte</button>' : r.amis.length ? `<p>Manches gagnées l'un contre l'autre, puis écart de points aux défis de la semaine.</p><ul class="liste">${r.amis.map(duel).join("")}</ul>` : '<p>Ajoutez un ami pour suivre vos duels.</p><button class="bouton clair" id="versCompte" type="button">Ajouter un ami</button>'}
+      <h2>Les ligues</h2><p>Votre ligue dépend des points gagnés aux défis des trente derniers jours.</p><ul class="liste">${LIGUES.map((x, i) => `<li>${badge(i)}<span>${i ? `à partir de ${nombre(x[1])} points` : "au départ"}</span></li>`).join("")}</ul></section></div>`;
 }
 
 /* ---------- photo de profil ---------- */
@@ -586,6 +682,7 @@ document.addEventListener("click", (e) => {
   if (d.toutes) return regle({ cats: d.toutes === "1" ? [...CLES] : [] });
   if (d.cat) return regle({ cats: CLES.filter((c) => (c === d.cat ? !ici.cats.includes(c) : ici.cats.includes(c))) });
   if (d.code) return entre(d.code, false);
+  if (d.contour) { b.disabled = true; return action("contour", { i: +d.contour }, () => { etat.moi.cadre = +d.contour; return compte(); }).then(() => (b.disabled = false)); }
   if (d.accepter) return action("accepter", { id: +d.accepter }, compte);
   if (d.retirer) return action("retirer", { id: +d.retirer }, compte);
   if (d.inviter) { b.disabled = true; return action("inviter", { id: +d.inviter, code: salle.code }, () => { b.textContent = "Invité"; }); }
@@ -596,7 +693,8 @@ document.addEventListener("click", (e) => {
     jouer: () => (moi.mode < 2 ? solo(moi.niveau, moi, !moi.mode) : entre(nouveauCode(), true)), lancer: lance, quitter: quitte, suivante: avance, passer: () => repond(-1),
     encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => solo(partie.niveau + 1, partie.opts, partie.entraine),
     copier: () => copie(salle.code, "Code copié."), copierLien: () => copie(`${location.origin}/#${salle.code}`, "Lien copié."),
-    versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), bascule: () => { creation = !creation; compte(); },
+    versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret,
+    recompense: () => { b.disabled = true; action("recompense", {}, () => annonce("Récompense reçue. Dépensez vos étoiles dans votre compte.")).then(blocJour); }, bascule: () => { creation = !creation; compte(); },
     compte: () => { if (partie || salle) return annonce("Terminez ou quittez la partie pour ouvrir votre compte."); compte(); },
     deconnexion: () => action("deconnexion", {}, () => location.reload()),
     accepteInvitation: () => { $("#invitation").hidden = true; const c = invite; if (partie || salle) quitte(); entre(c, false); }, refuseInvitation: () => { $("#invitation").hidden = true; },
