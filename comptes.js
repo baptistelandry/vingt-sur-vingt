@@ -8,10 +8,24 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (jeton TEXT PRIMARY KEY, joueur INT NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE, expire TIMESTAMPTZ NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS amis (de INT NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE, vers INT NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE, accepte BOOLEAN NOT NULL DEFAULT false, PRIMARY KEY (de, vers))`,
   `CREATE TABLE IF NOT EXISTS parties (id TEXT NOT NULL, joueur INT NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE, le TIMESTAMPTZ NOT NULL DEFAULT now(), niveau INT NOT NULL, libre BOOLEAN NOT NULL, nb INT NOT NULL, gagne BOOLEAN NOT NULL, score INT NOT NULL, bonnes INT NOT NULL, domaines JSONB NOT NULL, PRIMARY KEY (joueur, id))`,
+  `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, joueur INT NOT NULL UNIQUE REFERENCES joueurs(id) ON DELETE CASCADE, img TEXT NOT NULL)`,
+  // barème 2 : 0 à 100 points par question ; les scores d'avant (sur 150) sont convertis une seule fois
+  `ALTER TABLE parties ADD COLUMN IF NOT EXISTS bareme INT NOT NULL DEFAULT 1`,
+  `UPDATE parties SET score = round(score * 2 / 3.0), bareme = 2 WHERE bareme = 1`,
 ];
 const JOURS = 60, MAX_AMIS = 200;
 class Erreur extends Error { constructor(code, texte) { super(texte); this.code = code; } }
 const refuse = (code, texte) => { throw new Erreur(code, texte); };
+// photo : un vrai JPEG, petit et de taille raisonnable
+function jpegValide(b) {
+  if (b.length < 200 || b.length > 80000 || b.readUInt16BE(0) !== 0xffd8 || b.readUInt16BE(b.length - 2) !== 0xffd9) return false;
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff;) {
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xc2) { const h = b.readUInt16BE(i + 5), l = b.readUInt16BE(i + 7); return h > 0 && l > 0 && h <= 512 && l <= 512; }
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return false;
+}
 const cleDe = (p) => p.normalize("NFKC").toLowerCase();
 const hache = (j) => crypto.createHash("sha256").update(j).digest("hex");
 
@@ -44,7 +58,7 @@ function creer(db, { enLigne = () => false, previens = () => false } = {}) {
     await q(`INSERT INTO sessions VALUES ($1, $2, now() + interval '${JOURS} days')`, [hache(jeton), joueur]);
     return jeton;
   }
-  const qui = async (jeton) => (jeton ? (await q("SELECT j.id, j.pseudo, j.couleur FROM sessions s JOIN joueurs j ON j.id = s.joueur WHERE s.jeton = $1 AND s.expire > now()", [hache(jeton)]))[0] || null : null);
+  const qui = async (jeton) => (jeton ? (await q("SELECT j.id, j.pseudo, j.couleur, f.id photo FROM sessions s JOIN joueurs j ON j.id = s.joueur LEFT JOIN photos f ON f.joueur = j.id WHERE s.jeton = $1 AND s.expire > now()", [hache(jeton)]))[0] || null : null);
 
   const public_ = {
     async inscription(b, ip) {
@@ -77,15 +91,25 @@ function creer(db, { enLigne = () => false, previens = () => false } = {}) {
       return { jeton: "" };
     },
     async couleur(moi, b) { await q("UPDATE joueurs SET couleur = $2 WHERE id = $1", [moi.id, Math.min(5, Math.max(0, b.couleur | 0))]); return {}; },
+    async photo(moi, b) {
+      limite("pho:" + moi.id, 20, 60);
+      vuesPhotos.delete(moi.photo);
+      if (b.img === null) { await q("DELETE FROM photos WHERE joueur = $1", [moi.id]); return { photo: null }; }
+      const img = typeof b.img === "string" && b.img.length < 110000 && /^[A-Za-z0-9+/]+=*$/.test(b.img) ? Buffer.from(b.img, "base64") : Buffer.alloc(0);
+      if (!jpegValide(img)) refuse(400, "Cette image ne peut pas être utilisée. Essayez-en une autre.");
+      const id = crypto.randomBytes(15).toString("base64url");
+      await q("INSERT INTO photos (id, joueur, img) VALUES ($1, $2, $3) ON CONFLICT (joueur) DO UPDATE SET id = excluded.id, img = excluded.img", [id, moi.id, img.toString("base64")]);
+      return { photo: id };
+    },
     async profil(moi) {
       const [tot] = await q("SELECT count(*)::int parties, count(*) FILTER (WHERE nb > 1)::int duels, count(*) FILTER (WHERE gagne)::int victoires, coalesce(sum(bonnes),0)::int bonnes, coalesce(max(score),0)::int record FROM parties WHERE joueur = $1", [moi.id]);
       const dom = await q("SELECT d.key d, sum((d.value->>0)::int)::int ok, sum((d.value->>1)::int)::int total FROM parties, jsonb_each(domaines) d WHERE joueur = $1 GROUP BY d.key", [moi.id]);
       const records = await q("SELECT niveau, max(score)::int score FROM parties WHERE joueur = $1 GROUP BY niveau ORDER BY niveau", [moi.id]);
       const dernieres = await q("SELECT le, niveau, libre, nb, gagne, score, bonnes FROM parties WHERE joueur = $1 ORDER BY le DESC LIMIT 10", [moi.id]);
-      const amis = await q(`SELECT j.id, j.pseudo, j.couleur, (SELECT count(*)::int FROM parties p WHERE p.joueur = j.id) parties, (SELECT count(*) FILTER (WHERE gagne)::int FROM parties p WHERE p.joueur = j.id) victoires, (SELECT coalesce(max(score),0)::int FROM parties p WHERE p.joueur = j.id) record
+      const amis = await q(`SELECT j.id, j.pseudo, j.couleur, (SELECT f.id FROM photos f WHERE f.joueur = j.id) photo, (SELECT count(*)::int FROM parties p WHERE p.joueur = j.id) parties, (SELECT count(*) FILTER (WHERE gagne)::int FROM parties p WHERE p.joueur = j.id) victoires, (SELECT coalesce(max(score),0)::int FROM parties p WHERE p.joueur = j.id) record
         FROM amis a JOIN joueurs j ON j.id = CASE WHEN a.de = $1 THEN a.vers ELSE a.de END WHERE a.accepte AND (a.de = $1 OR a.vers = $1) ORDER BY j.cle`, [moi.id]);
-      const recues = await q("SELECT j.id, j.pseudo, j.couleur FROM amis a JOIN joueurs j ON j.id = a.de WHERE a.vers = $1 AND NOT a.accepte ORDER BY j.cle", [moi.id]);
-      const envoyees = await q("SELECT j.id, j.pseudo, j.couleur FROM amis a JOIN joueurs j ON j.id = a.vers WHERE a.de = $1 AND NOT a.accepte ORDER BY j.cle", [moi.id]);
+      const recues = await q("SELECT j.id, j.pseudo, j.couleur, (SELECT f.id FROM photos f WHERE f.joueur = j.id) photo FROM amis a JOIN joueurs j ON j.id = a.de WHERE a.vers = $1 AND NOT a.accepte ORDER BY j.cle", [moi.id]);
+      const envoyees = await q("SELECT j.id, j.pseudo, j.couleur, (SELECT f.id FROM photos f WHERE f.joueur = j.id) photo FROM amis a JOIN joueurs j ON j.id = a.vers WHERE a.de = $1 AND NOT a.accepte ORDER BY j.cle", [moi.id]);
       return { ...tot, domaines: dom, records, dernieres, amis: amis.map((a) => ({ ...a, enLigne: enLigne(a.id) })), recues, envoyees };
     },
     async ami(moi, b) {
@@ -123,16 +147,27 @@ function creer(db, { enLigne = () => false, previens = () => false } = {}) {
     async partie(moi, b) {
       limite("par:" + moi.id, 60, 60);
       const niveau = entier(b.niveau), nb = entier(b.nb);
-      if (typeof b.id !== "string" || !/^[a-z0-9]{4,20}$/.test(b.id) || typeof b.graine !== "string" || b.graine.length > 40 || niveau > 10 || nb > 4 || !Array.isArray(b.rep) || b.rep.length !== Moteur.NB) refuse(400, "Partie invalide.");
+      if (typeof b.id !== "string" || !/^[a-z0-9]{4,20}$/.test(b.id) || typeof b.graine !== "string" || b.graine.length > 40 || niveau > 10 || nb > 100 || !Array.isArray(b.rep) || b.rep.length !== Moteur.NB) refuse(400, "Partie invalide.");
       const rep = b.rep.map((r) => (Array.isArray(r) ? [typeof r[0] === "string" ? r[0].slice(0, 60) : r[0], Math.min(1, Math.max(0, +r[1] || 0))] : [-1, 1]));
       const m = Moteur.manche(b.graine, niveau, b.opts), dom = {};
       let score = 0, bonnes = 0;
       m.forEach((x, i) => { const ok = Moteur.juste(x, rep[i]); score += Moteur.points(x, rep[i]); bonnes += ok; const d = (dom[x.d] ||= [0, 0]); d[0] += ok; d[1]++; });
-      await q("INSERT INTO parties (id, joueur, niveau, libre, nb, gagne, score, bonnes, domaines) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING", [b.id, moi.id, niveau, Moteur.options(b.opts).libre, nb, nb > 1 && b.gagne === true && score > 0, score, bonnes, JSON.stringify(dom)]);
+      await q("INSERT INTO parties (id, joueur, niveau, libre, nb, gagne, score, bonnes, domaines, bareme) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,2) ON CONFLICT DO NOTHING", [b.id, moi.id, niveau, Moteur.options(b.opts).libre, nb, nb > 1 && b.gagne === true && score > 0, score, bonnes, JSON.stringify(dom)]);
       return { score, bonnes };
     },
   };
-  return { qui, async appel(nom, corps, jeton, ip) {
+  // les dernières photos servies restent en mémoire
+  const vuesPhotos = new Map();
+  async function photo(id) {
+    if (vuesPhotos.has(id)) return vuesPhotos.get(id);
+    const r = (await q("SELECT img FROM photos WHERE id = $1", [id]))[0];
+    if (!r) return null;
+    const img = Buffer.from(r.img, "base64");
+    vuesPhotos.set(id, img);
+    if (vuesPhotos.size > 200) vuesPhotos.delete(vuesPhotos.keys().next().value);
+    return img;
+  }
+  return { qui, photo, async appel(nom, corps, jeton, ip) {
     if (Object.hasOwn(public_, nom)) return public_[nom](corps, ip);
     if (!Object.hasOwn(prive, nom)) refuse(404, "Introuvable.");
     const moi = await qui(jeton);

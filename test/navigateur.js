@@ -1,13 +1,16 @@
 // Parcours réels dans un navigateur. Usage : node test/navigateur.js <parcours> [dossier de captures]
 // Le serveur doit tourner avec BASE_LOCALE=1 ; adresse dans URL_SITE.
-const { chromium } = require("playwright"), assert = require("node:assert"), M = require("../public/moteur.js");
+const { chromium } = require("playwright"), assert = require("node:assert"), WebSocket = require("ws"), M = require("../public/moteur.js");
 const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dossier] = process.argv;
 (async () => {
-  const nav = await chromium.launch(), erreurs = [];
-  const ouvre = async (n, l = 1200, h = 900, chemin = "/") => { const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage(); p.on("pageerror", (e) => erreurs.push(n + " " + e.message)); await p.goto(URL_SITE + chemin); if (n) await p.fill("#pseudo", n); return p; };
+  const nav = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }), erreurs = [];
+  const vite = ["quatre", "foule"].includes(quoi); // l'attente de lecture entre deux questions est raccourcie
+  const ouvre = async (n, l = 1200, h = 900, chemin = "/") => { const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage();
+    if (vite) await p.addInitScript(() => { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 3500 && ms <= 9000 && ms !== 6000 && ms !== 8000 ? ms / 10 : ms, ...a); });
+    p.on("pageerror", (e) => erreurs.push(n + " " + e.message)); await p.goto(URL_SITE + chemin); if (n) await p.fill("#pseudo", n); return p; };
   const photo = (p, nom, tout) => dossier && p.screenshot({ path: `${dossier}/${nom}.png`, fullPage: !!tout });
   const large = async (p, ou) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "déborde : " + ou);
-  const q = (p, i) => p.waitForSelector(`text=Question ${i}/20`, { timeout: 9000 });
+  const q = (p, i) => p.waitForSelector(`text=Question ${i}/20`, { timeout: 16000 });
   const parcours = {
     async solo() {
       const p = await ouvre("Awa"); await photo(p, "accueil", true);
@@ -17,20 +20,67 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       for (let i = 1; i <= 20; i++) {
         await q(p, i); assert.match(await p.textContent(".domaine"), /Sport|Musique/);
         if (i % 3) { await p.fill("#reponse", i % 2 ? "réponse abcd" : "football"); await p.keyboard.press("Enter"); } else await p.click("#passer");
-        await p.waitForSelector("#suivante"); if (i === 4) await photo(p, "ecrit"); await p.click("#suivante");
+        await p.waitForSelector("#suivante"); assert.ok((await p.textContent("#suite p")).length > 12); if (i === 4) await photo(p, "ecrit"); await p.click("#suivante");
       }
       await p.waitForSelector(".recap"); assert.equal(await p.locator(".recap li").count(), 20); await photo(p, "resultat", true);
       await p.click("#encore"); await q(p, 1);
       await p.click("#menu"); await p.click("#partir"); await p.waitForSelector("#jouer");
       const m = await ouvre("Mia", 360, 780); await large(m, "accueil mobile"); await photo(m, "accueil-mobile", true);
       await m.click('[data-mode="1"]'); await m.click("#jouer"); await q(m, 1); await large(m, "question mobile"); await photo(m, "question-mobile");
-      await m.keyboard.press("a"); await m.waitForSelector(".choix.lu");
+      await m.keyboard.press("a"); await m.waitForSelector(".choix.lu"); await m.waitForTimeout(500); await large(m, "explication mobile"); await photo(m, "explication-mobile");
+    },
+    async entrainement() {
+      const p = await ouvre("Awa"), m = await ouvre("Mia", 390, 844);
+      for (const x of [p, m]) { await x.click('[data-mode="0"]'); await x.waitForSelector("text=Sans chronomètre"); await x.click("#jouer"); }
+      for (let i = 1; i <= 20; i++) {
+        await q(p, i); assert.equal(await p.locator(".temps, .scene").count(), 0); if (i % 2) await p.keyboard.press("b"); else await p.click('[data-choix="0"]');
+        await p.waitForSelector(".lecon h3"); assert.ok((await p.textContent(".colonnes")).length > 30); if (i < 4) await photo(p, "entrainement" + i, true); await p.click("#suivante");
+      }
+      await p.waitForSelector(".recap"); assert.equal(await p.locator(".pupitre").count(), 0); await photo(p, "entrainement-fin", true);
+      assert.equal(await p.evaluate(() => localStorage.getItem("vsv-records2")), "{}");
+      await p.click("#encore"); await q(p, 1); assert.equal(await p.locator(".temps").count(), 0);
+      await q(m, 1); await m.click('[data-choix="1"]'); await m.waitForSelector(".lecon"); await m.waitForTimeout(500); await large(m, "leçon mobile"); await photo(m, "entrainement-mobile", true);
+    },
+    // six vrais navigateurs et quarante joueurs simulés
+    async foule() {
+      const a = await ouvre("Awa"); await a.click('[data-mode="5"]'); await a.fill("#fouleNb", "250"); await a.keyboard.press("Tab"); assert.equal(await a.inputValue("#foule"), "100");
+      await a.fill("#fouleNb", "46"); assert.equal(await a.inputValue("#foule"), "46"); await photo(a, "accueil-foule", true); await a.click("#jouer"); const code = await a.textContent(".code");
+      const bots = Array.from({ length: 40 }, (_, i) => { const ws = new WebSocket(URL_SITE.replace("http", "ws") + "/ws"), envoie = (m) => ws.send(JSON.stringify({ salle: "jeu-" + code.toLowerCase(), ...m }));
+        ws.on("open", () => { envoie({ t: "salut", cle: "bot" + i }); envoie({ t: "entre", presence: { n: "Joueur" + i, av: i % 6, w: 0 } }); });
+        let k = 0, lance = false;
+        ws.on("message", (d) => { for (const [, , x] of JSON.parse(d).maj || []) {
+          if (x?.g && !lance) { lance = true; envoie({ t: "presence", presence: { rid: x.g.id } }); }
+          // répond quand un vrai joueur a répondu ; le robot 0 essaie en vain de presser tout le monde
+          if (lance && k < 20 && x && "r" + k in x && x["r" + k]) { const n = i ? k + 1 : 20; for (; k < n; k++) envoie({ t: "presence", presence: { ["r" + k]: [(i * 7 + k) % 4, 0.2 + (i % 10) / 20] } }); } } }); return ws; });
+      await a.waitForSelector("text=41 joueurs sur 46");
+      const ps = [a, ...(await Promise.all(["Léo", "Inès", "Tom", "Zoé", "Sara"].map(async (n, i) => { const p = await ouvre(n, i ? 900 : 390, 844); await p.fill("#code", code); await p.click("#rejoindre button"); return p; })))];
+      await a.waitForSelector("text=46 joueurs sur 46"); await large(ps[1], "salle foule mobile"); await photo(a, "foule-attente", true); await photo(ps[1], "foule-attente-mobile");
+      const d = await ouvre("Trop"); await d.fill("#code", code); await d.click("#rejoindre button"); await d.waitForSelector("#erreur >> text=déjà complète");
+      await a.click("text=Lancer la manche à 46");
+      for (let i = 1; i <= 20; i++) { await Promise.all(ps.map((p) => q(p, i))); if (i === 5) { await photo(a, "foule-jeu", true); await large(ps[1], "jeu foule mobile"); await photo(ps[1], "foule-jeu-mobile", true); } await Promise.all(ps.map((p, j) => p.click(`[data-choix="${j % 4}"]`))); }
+      await Promise.all(ps.map((p) => p.waitForSelector(".rangs", { timeout: 16000 })));
+      const s = await Promise.all(ps.map((p) => p.$$eval(".rangs li", (e) => e.map((x) => x.textContent).join("|")))); assert.equal(new Set(s).size, 1, "classements différents"); assert.equal(s[0].split("|").length, 46);
+      await large(ps[1], "classement mobile"); await photo(a, "foule-fin", true); await photo(ps[1], "foule-fin-mobile"); bots.forEach((b) => b.close());
+    },
+    async photo() {
+      const a = await ouvre(""), b = await ouvre("Léo", 390, 844), n = "Pho" + Date.now().toString(36).slice(-5);
+      await a.click("text=Créer un compte"); await a.fill("#cPseudo", n); await a.fill("#cMdp", "motdepasse"); await a.click("#inscription .fort"); await a.click("text=Ajouter ma photo");
+      await a.click("#prendrePhoto"); await a.waitForSelector("#declenche:not([disabled])"); await photo(a, "camera"); await a.click("#declenche"); await a.waitForSelector("#gardePhoto"); await photo(a, "camera-prise");
+      await a.click("#reprendre"); await a.click("#declenche"); await a.click("#gardePhoto"); await a.waitForSelector(".grand .pastille img");
+      const charge = (p, s) => p.waitForFunction((s) => { const i = document.querySelector(s); return i?.complete && i.naturalWidth === 256; }, s), src = await a.getAttribute(".grand img", "src");
+      await charge(a, ".grand img"); await photo(a, "compte-photo", true); await a.reload(); await charge(a, ".identite img");
+      // image choisie sur l'ordinateur, puis vue par un autre joueur
+      await a.click("text=Changer ma photo"); await a.setInputFiles("#fichier", { name: "x.png", mimeType: "image/png", buffer: await b.screenshot() }); await a.click("#gardePhoto"); await a.waitForFunction((s) => document.querySelector(".grand img")?.getAttribute("src") !== s, src);
+      await a.setInputFiles("#fichier", { name: "x.png", mimeType: "image/png", buffer: Buffer.from("faux") }); await a.waitForSelector("text=ne peut pas être lue");
+      await a.click("#versAccueil"); await a.click('[data-mode="2"]'); await a.click("#jouer"); const code = await a.textContent(".code");
+      await b.fill("#code", code); await b.click("#rejoindre button"); await charge(b, ".pupitre img"); await photo(b, "salle-photo"); await a.click("#quitter");
+      await a.click("#compte"); await a.click("#retirePhoto"); await a.waitForSelector(".grand img", { state: "detached" });
     },
     async salles() {
       const a = await ouvre("Awa"), b = await ouvre("Léo", 390, 844), c = await ouvre("Inès");
       await a.click('[data-mode="3"]'); await a.click('[data-ouverte="false"]'); await a.click("#jouer");
       const code = await a.textContent(".code"); await a.waitForTimeout(500);
-      assert.equal(await b.locator("[data-code]").count(), 0, "une partie fermée ne doit pas être listée");
+      assert.equal(await b.locator(`[data-code="${code}"]`).count(), 0, "une partie fermée ne doit pas être listée");
       await a.click('[data-ouverte="true"]'); await b.waitForSelector(`[data-code="${code}"]`);
       await a.click('[data-ouverte="false"]'); await b.waitForSelector(`[data-code="${code}"]`, { state: "detached" });
       await b.fill("#code", code); await b.click("#rejoindre button"); await b.waitForSelector("text=L'hôte règle la partie");

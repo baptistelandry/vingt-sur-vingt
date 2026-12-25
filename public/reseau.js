@@ -15,7 +15,7 @@ const Reseau = (() => {
         for (const s of salles.values()) envoie({ t: "entre", salle: s.nom, presence: s.moi });
         ok();
       };
-      ws.onmessage = (e) => { const m = JSON.parse(e.data); m.t === "pairs" ? salles.get(m.salle)?.recoit(m.pairs) : surMessage(m); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); m.t === "pairs" ? salles.get(m.salle)?.recoit(m) : m.t === "delta" ? salles.get(m.salle)?.change(m.maj) : surMessage(m); };
       ws.onclose = () => {
         clearTimeout(garde); ouverture = null; non(new Error("indisponible"));
         if (salles.size) setTimeout(() => connecte().catch(() => {}), Math.min(8000, 500 * 2 ** essai++));
@@ -24,15 +24,28 @@ const Reseau = (() => {
   }
   return { ecoute(f) { surMessage = f; }, async join(nom) {
     await connecte();
-    let pairs = [], fns = new Set();
-    const s = { nom, moi: {}, recoit(p) { pairs = p; fns.forEach((f) => f(p)); } };
+    // liste complète à l'entrée, puis seulement les changements de chacun
+    const tous = new Map(), fns = new Set();
+    let pairs = [], vous = "";
+    const refait = () => { pairs = [...tous].map(([peer, presence]) => ({ peer, presence, sameTab: peer === vous })); fns.forEach((f) => f(pairs)); };
+    const s = { nom, moi: {},
+      recoit(m) { vous = m.vous; tous.clear(); m.pairs.forEach((p) => tous.set(p.peer, p.presence)); refait(); },
+      change(maj) {
+        for (const [peer, remplace, x] of maj) {
+          if (!x) { tous.delete(peer); continue; }
+          const n = remplace ? {} : { ...tous.get(peer) };
+          for (const [k, v] of Object.entries(x)) v === null ? delete n[k] : (n[k] = v);
+          tous.set(peer, n);
+        }
+        refait();
+      } };
     salles.set(nom, s);
     envoie({ t: "entre", salle: nom, presence: {} });
     return {
       peers: () => pairs,
       presence(patch) {
         for (const [k, v] of Object.entries(patch)) v === null ? delete s.moi[k] : (s.moi[k] = v);
-        envoie({ t: "presence", salle: nom, presence: s.moi });
+        envoie({ t: "presence", salle: nom, presence: patch });
       },
       onPeers(f) { fns.add(f); if (pairs.length) queueMicrotask(() => f(pairs)); },
       leave() { fns.clear(); salles.delete(nom); envoie({ t: "sort", salle: nom }); },

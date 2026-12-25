@@ -60,6 +60,12 @@ test("réponses écrites : tolérance raisonnable", () => {
   assert.ok(M.juste(bast, ["1789", 0]) && !M.juste(bast, ["1788", 0]));
 });
 test("points : juste et rapide vaut plus que juste et lent", () => {
-  const q = { bon: 2 };
-  assert.deepEqual([[2, 0], [2, 1], [2, -99], [1, 0]].map((r) => M.points(q, r)), [150, 100, 150, 0]);
+  const q = { bon: 2, grace: 0.2 };
+  assert.deepEqual([[2, 0], [2, 0.2], [2, 1], [2, -99], [1, 0], undefined].map((r) => M.points(q, r)), [100, 100, 40, 100, 0, 0]);
+  // jamais de remontée, jamais hors de 0 à 100, et le temps de lecture reste raisonnable
+  for (let n = 1; n <= 10; n++) for (const libre of [false, true]) for (const x of M.manche("p", n, { libre })) {
+    assert.ok(x.grace > 0.05 && x.grace <= 0.35);
+    let avant = 100;
+    for (let t = 0; t <= 1; t += 0.05) { const p = M.points(x, [libre ? x.reponse : x.bon, t]); assert.ok(p <= avant && p >= 40, x.q + p); avant = p; }
+  }
 });

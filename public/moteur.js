@@ -206,7 +206,7 @@ const Moteur = (() => {
   function deFait(r, f, n, libre) {
     if (f.type === "qcm") {
       const x = r.un(pres(libre ? f.rows.filter(qcmLibre) : f.rows, n, 2)), nb = nbDe(x.c[0]);
-      return { q: x.k, c: x.c, k: x.k, libre: nb !== null ? { nb } : { ok: formes(x.c[0], /^(Qui|De qui|Quel (philosophe|savant|sociologue|économiste|astronome|mathématicien|naturaliste)|Quelle math)/.test(x.k)), non: x.c.slice(1).map(norme) } };
+      return { q: x.k, c: x.c, k: x.k, s: { f, x }, libre: nb !== null ? { nb } : { ok: formes(x.c[0], /^(Qui|De qui|Quel (philosophe|savant|sociologue|économiste|astronome|mathématicien|naturaliste)|Quelle math)/.test(x.k)), non: x.c.slice(1).map(norme) } };
     }
     if (f.type === "paires") {
       const x = r.un(pres(f.rows, n, 3)), sens = f.libre || "";
@@ -221,12 +221,12 @@ const Moteur = (() => {
         l = { ok, non: f.rows.map((y) => norme(y[champ])).filter((y) => !ok.includes(y)) };
         if (sens.includes("1")) q += ` (commence par « ${bon.replace(/^(l'|la |le |les )/i, "")[0].toUpperCase()} »)`;
       }
-      return { q, c, k: x.k, libre: l };
+      return { q, c, k: x.k, s: { f, x, inv }, libre: l };
     }
     if (f.type === "dates" && f.q && (libre || r() < 0.5)) {
       const x = r.un(pres(libre ? f.rows.filter((y) => y.v > 0) : f.rows, n, 3)), ec = n < 4 ? 25 : n < 7 ? 12 : 6, c = [x.v];
       while (c.length < 4) { const y = x.v + r.un([-1, 1]) * r.e(n < 4 ? 5 : 1, ec); if (y && y * x.v > 0 && y <= 2024 && !c.includes(y)) c.push(y); }
-      return { q: remplir(f.q, x.k), c: c.map(annee), k: x.k, libre: { nb: x.v } };
+      return { q: remplir(f.q, x.k), c: c.map(annee), k: x.k, s: { f, x, an: true }, libre: { nb: x.v } };
     }
     // comparaison de quatre éléments
     const date = f.type === "dates", max = date ? (n < 4 ? 15 : n < 7 ? 6 : 2) : n < 4 ? 1.4 : n < 7 ? 1.15 : 1.04;
@@ -234,7 +234,7 @@ const Moteur = (() => {
     const loin = (a, b) => date ? Math.abs(a - b) >= max : Math.max(a, b) / Math.min(a, b) >= max;
     for (const x of [...pool, ...r.mix(f.rows)]) if (pris.length < 4 && pris.every((y) => y.k !== x.k && loin(x.v, y.v))) pris.push(x);
     pris.sort((a, b) => date ? a.v - b.v : b.v - a.v);
-    return { q: date ? f.q1 : f.q, c: pris.map((x) => x.k), k: (date ? "d:" : "n:") + pris.map((x) => x.k).sort().join("|") };
+    return { q: date ? f.q1 : f.q, c: pris.map((x) => x.k), s: { f, x: pris[0], pris }, k: (date ? "d:" : "n:") + pris.map((x) => x.k).sort().join("|") };
   }
   const jouable = (f) => (f.type === "paires" ? /[vk]/.test(f.libre || "") : f.type === "dates" ? !!f.q : f.type === "qcm");
   function question(r, d, n, libre) {
@@ -269,7 +269,8 @@ const Moteur = (() => {
     let x, e = 0;
     do x = question(r, d, n, o.libre); while (new Set(x.c).size < 4 && ++e < 40);
     const c = r.mix(x.c), calcul = d === "maths" || d === "logique";
-    return { d, q: x.q, c, bon: c.indexOf(x.c[0]), reponse: x.c[0], k: x.k, libre: o.libre ? x.libre : null, duree: (calcul ? 20 + 2 * n : 20) + (o.libre ? 15 : 0) };
+    const duree = (calcul ? 20 + 2 * n : 20) + (o.libre ? 15 : 0);
+    return { d, q: x.q, c, bon: c.indexOf(x.c[0]), reponse: x.c[0], k: x.k, s: x.s, libre: o.libre ? x.libre : null, duree, grace: grace(x, d, n, o.libre, duree) };
   }
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {
@@ -295,9 +296,20 @@ const Moteur = (() => {
     });
     return { graine, t };
   }
-  // 100 points si juste, plus jusqu'à 50 selon la rapidité
-  const points = (q, rep) => (juste(q, rep) ? 100 + Math.round(50 * (1 - Math.min(1, Math.max(0, +rep[1] || 0)))) : 0);
+  // Part du chronomètre offerte pour lire (et réfléchir ou taper) : le score reste à 100
+  function grace(x, d, n, libre, duree) {
+    const lettres = x.q.length + (libre ? 0 : x.c.join("").length);
+    const s = 1.5 + lettres / 22 + (libre ? 1.5 + String(x.c[0]).length * 0.3 : 0) + (d === "maths" || d === "logique" ? n * 0.6 : 0);
+    return Math.min(0.35, s / duree);
+  }
+  // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 pendant le temps de lecture,
+  // puis baisse doucement au début et plus vite ensuite, jusqu'à 40 à la dernière seconde.
+  function points(q, rep) {
+    if (!juste(q, rep)) return 0;
+    const g = q.grace || 0, t = Math.min(1, Math.max(0, +rep[1] || 0));
+    return Math.round(100 - 60 * Math.max(0, (t - g) / (1 - g)) ** 1.3);
+  }
 
-  return { DOMAINES, NIVEAUX, NB, manche, prepare, options, points, juste };
+  return { DOMAINES, NIVEAUX, NB, manche, prepare, options, points, juste, norme };
 })();
 if (typeof module !== "undefined") module.exports = Moteur;
