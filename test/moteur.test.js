@@ -68,6 +68,26 @@ test("réponses écrites : tolérance raisonnable", () => {
   assert.ok(M.juste(course, ["nina", 0]) && !M.juste(course, ["nina awa malik", 0]) && !M.juste(course, ["awa", 0]));
   assert.ok(M.juste(q("Où garde-t-on son argent ?", ["a la banque"], ["a la mairie"]), ["banque", 0]));
 });
+test("réponses écrites : siècles et numéros", () => {
+  const q = (q, ok, non) => ({ q, libre: { ok, non } }), oui = (x, l) => l.forEach((t) => assert.ok(M.juste(x, [t, 0]), t)), pas = (x, l) => l.forEach((t) => assert.ok(!M.juste(x, [t, 0]), "refuser " + t));
+  const lum = q("Quel siècle appelle-t-on le siècle des Lumières ?", ["Le XVIIIe"], ["Le XVIe", "Le XVIIe", "Le XIXe"]);
+  oui(lum, ["18", "18e", "18ème", "18eme siècle", "le 18 ème siècle", "XVIII", "xviiie siècle", "dix-huit", "dix-huitième", "le dix huitième siècle"]); pas(lum, ["17", "19", "XVII", "xviie", "8", "siècle", "dix-sept", "1800"]);
+  oui(q("En quel siècle ?", ["VIe siècle"], ["Ve siècle"]), ["6", "6e", "VI", "vie siècle", "sixième"]); pas(q("En quel siècle ?", ["VIe siècle"], ["Ve siècle"]), ["5", "V", "7"]);
+  const roi = q("Quel roi a fait bâtir Versailles ?", ["Louis XIV"], ["Louis XVI", "Louis XV", "Henri IV"]);
+  oui(roi, ["louis 14", "Louis quatorze", "loius xiv", "louis xiv"]); pas(roi, ["louis 16", "louis xv", "louis", "louis 13", "louis xiii", "14"]);
+  oui(q("Qui ?", ["François Ier"], ["Henri II"]), ["francois 1er", "François premier", "françois 1"]);
+  const vie = q("Que perd-on ?", ["la vie"], ["la clé"]); oui(vie, ["vie"]); pas(vie, ["6"]);
+  assert.ok(M.juste({ q: "Combien ?", libre: { nb: 21 } }, ["vingt et un", 0]) && !M.juste({ q: "Combien ?", libre: { nb: 21 } }, ["vingt", 0]));
+});
+test("jeux de lettres : une lettre fausse est refusée", () => {
+  let vus = 0;
+  for (let i = 0; i < 1200 && vus < 60; i++) for (const q of M.manche("v" + i, 2 + (i % 4), { libre: true, cats: ["logique"] })) if (/^Les voyelles|^Remettez ces|quel mot s'écrit/.test(q.q)) {
+    vus++; const m = q.reponse, k = [...m].findIndex((l) => /[aeiou]/.test(l)), faux = m.slice(0, k) + (m[k] === "u" ? "o" : "u") + m.slice(k + 1);
+    assert.ok(M.juste(q, [m, 0]) && M.juste(q, [M.norme(m).toUpperCase(), 0]), m); assert.ok(!M.juste(q, [faux, 0]), faux);
+  }
+  assert.ok(vus > 20, String(vus));
+  assert.ok(!M.juste({ q: "Trouvez une épice : S _ F R _ N", libre: { ok: ["safran"], strict: true } }, ["sufran", 0]));
+});
 test("réponses écrites : symboles et abréviations", () => {
   const abrege = require("../questions/abreviations.js"), a = (c, q, d, ...faux) => abrege([c, ...faux], q, d);
   assert.deepEqual(a("Hertz", "Quel est le nom de l'unité qui mesure une fréquence ?", "sci", "Watt"), ["hz"]);

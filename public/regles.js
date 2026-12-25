@@ -28,16 +28,36 @@ const Regles = (() => {
     if (!t && /^\s*[^\d-]+\s-?\d/.test(s)) return lireNombre(String(s).replace(/^\s*[^\d-]+\s/, "")); // « en 1789 »
     return t ? +t[1].replace(",", ".") / (t[2] ? +t[2] : 1) : NaN;
   };
+  // nombres sous une seule forme : « XVIIIe », « 18 », « 18e siècle » et « dix-huitième » se valent
+  const ROMAIN = /^(?=[ivxl])(xl|l?x{0,3})(ix|iv|v?i{0,3})$/, EN_LETTRES = new Map();
+  { const U = " un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split(" "), D = { 20: "vingt", 30: "trente", 40: "quarante", 50: "cinquante", 60: "soixante", 80: "quatre vingt" };
+    const dit = (n) => { if (n < 17) return U[n]; if (n < 20) return "dix " + U[n - 10]; const d = n >= 80 ? 80 : n >= 60 ? 60 : n - (n % 10), u = n - d; return u ? D[d] + ((u === 1 || u === 11) && d < 80 ? " et " : " ") + dit(u) : D[d]; };
+    for (let n = 2; n < 100; n++) { const m = dit(n); EN_LETTRES.set(m, n); EN_LETTRES.set(m.replace(/quatre$/, "quatr").replace(/cinq$/, "cinqu").replace(/neuf$/, "neuv").replace(/e$/, "") + "ieme", n); }
+    for (const m of ["premier", "premiere"]) EN_LETTRES.set(m, 1);
+    EN_LETTRES.set("quatre vingts", 80); }
+  const LETTRES_NB = new RegExp(`\\b(${[...EN_LETTRES.keys()].sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
+  const romain = (m) => { const v = { i: 1, v: 5, x: 10, l: 50 }; return [...m].reduce((t, c, i) => t + (v[c] < (v[m[i + 1]] || 0) ? -v[c] : v[c]), 0); };
+  function nombres(s, siecle) {
+    const t = norme(s).replace(LETTRES_NB, (m) => EN_LETTRES.get(m)).replace(/\b(\d+) ?(?:er|ere|e|eme|ieme|nd|nde)\b/g, "$1").split(" ");
+    return t.map((m, i) => {
+      if (m === "ier" || m === "ire") return "1";
+      const [, r, suite] = m.match(/^([ivxl]+?)(e|eme|ieme)?$/) || [];
+      if (!r || !ROMAIN.test(r)) return m;
+      // « vie », « le » ou une lettre seule ne sont des nombres que si le contexte le dit
+      const cadre = siecle || /siecle/.test(s) || t[i + 1] === "siecle";
+      return cadre || (r.length > 1 && m !== "vie") || (r.length === 1 && i > 0 && !suite) ? String(romain(r)) : m;
+    }).join(" ").replace(/(\d) siecles?\b/g, "$1");
+  }
   // mots utiles d'un texte : sans articles, prépositions ni marques du pluriel
   const VIDES = new Set("le la les l un une des du de d en au aux a et dans sur sous chez avec pour par il elle c est ce cet cette sont ses son sa".split(" "));
-  const mots = (s) => norme(s).split(" ").filter((m) => m && !VIDES.has(m)).map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m));
+  const mots = (s, siecle) => nombres(s, siecle).split(" ").filter((m) => m && !VIDES.has(m)).map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m));
   // « globules rouge » pour « Rouges », « anglaise » pour « crème anglaise » : ce que le joueur ajoute
   // ou oublie doit déjà être dans la question, et ne pas ressembler à une réponse fausse
   function memeSens(q, texte) {
-    const dit = mots(texte), quest = new Set(mots(q.q || "")), faux = (q.libre.non || []).map(mots), proche = (a, b) => a === b || (a.length > 5 && b.length > 5 && !/\d/.test(a + b) && distance(a, b) <= 1);
+    const sc = /siècle/i.test(q.q || ""), dit = mots(texte, sc), quest = new Set(mots(q.q || "")), faux = (q.libre.non || []).map((x) => mots(x, sc)), proche = (a, b) => a === b || (a.length > 5 && b.length > 5 && !/\d/.test(a + b) && distance(a, b) <= 1);
     if (!dit.length || dit.length > 8) return false;
     return q.libre.ok.some((x) => {
-      const bon = mots(x);
+      const bon = mots(x, sc);
       if (!bon.length) return false;
       const plus = dit.filter((m) => !bon.some((b) => proche(m, b))), moins = bon.filter((b) => !dit.some((m) => proche(m, b)));
       if (moins.length === bon.length || !plus.every((m) => quest.has(m)) || !moins.every((m) => quest.has(m))) return false;
@@ -49,14 +69,19 @@ const Regles = (() => {
   function ecritJuste(q, texte) {
     const l = q.libre;
     if (!l || typeof texte !== "string" || !texte.trim()) return false;
-    if ("nb" in l) return Math.abs(lireNombre(texte) - l.nb) < 0.0051;
+    if ("nb" in l) { const v = lireNombre(texte); return Math.abs((Number.isNaN(v) ? lireNombre(nombres(texte)) : v) - l.nb) < 0.0051; }
     const t = norme(texte);
     if (!t) return false;
     if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
     if (l.strict || (l.non || []).includes(t)) return false;
-    // petites fautes de frappe tolérées, selon la longueur du mot
+    const sc = /siècle/i.test(q.q || ""), tn = nombres(texte, sc), chiffres = (s) => (s.match(/\d+/g) || []).join();
+    if (l.ok.some((x) => nombres(x, sc) === tn)) return true;
+    if ((l.non || []).some((x) => nombres(x, sc) === tn)) return false;
     if (memeSens(q, texte)) return true;
-    return l.ok.some((x) => { const n = norme(x), tol = n.length < 5 || /\d/.test(n) ? 0 : n.length < 9 ? 1 : 2; return tol && Math.abs(n.length - t.length) <= tol && distance(n, t) <= tol; });
+    // petites fautes de frappe tolérées selon la longueur du mot, jamais sur un nombre ni sur l'initiale donnée
+    const debut = /commence par «\s*(.)/i.exec(q.q || "");
+    if (debut && tn[0] !== norme(debut[1])) return false;
+    return l.ok.some((x) => { const n = nombres(x, sc), long = n.replace(/\d/g, "").trim().length, tol = long < 5 ? 0 : long < 9 ? 1 : 2; return tol && chiffres(n) === chiffres(tn) && Math.abs(n.length - tn.length) <= tol && distance(n, tn) <= tol; });
   }
   const juste = (q, rep) => !!rep && (typeof rep[0] === "string" ? ecritJuste(q, rep[0]) : rep[0] === q.bon);
 

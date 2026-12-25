@@ -76,7 +76,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await a.waitForSelector("text=46 joueurs sur 46"); await large(ps[1], "salle foule mobile"); await photo(a, "foule-attente", true); await photo(ps[1], "foule-attente-mobile");
       const d = await ouvre("Trop"); await d.fill("#code", code); await d.click("#rejoindre button"); await d.waitForSelector("#erreur >> text=déjà complète");
       await a.click("text=Lancer la manche à 46");
-      for (let i = 1; i <= 20; i++) { await Promise.all(ps.map((p) => q(p, i))); if (i === 5) { await photo(a, "foule-jeu", true); await large(ps[1], "jeu foule mobile"); await photo(ps[1], "foule-jeu-mobile", true); } await Promise.all(ps.map((p, j) => p.click(`[data-choix="${j % 4}"]`))); if (i === 5) { await a.waitForSelector(".gains .moi"); await photo(a, "foule-gains", true); await large(ps[1], "gains mobile"); await photo(ps[1], "foule-gains-mobile", true); } }
+      for (let i = 1; i <= 20; i++) { await Promise.all(ps.map((p) => q(p, i))); if (i === 5) { await photo(a, "foule-jeu", true); await large(ps[1], "jeu foule mobile"); await photo(ps[1], "foule-jeu-mobile", true); } await Promise.all(ps.map((p, j) => p.click(`[data-choix="${j % 4}"]`))); if (i === 5) { await a.waitForSelector(".gains .moi"); assert.equal(await a.locator(".gains q").count(), 46); await photo(a, "foule-gains", true); await large(ps[1], "gains mobile"); await photo(ps[1], "foule-gains-mobile", true); } }
       await Promise.all(ps.map((p) => p.waitForSelector(".rangs", { timeout: 16000 })));
       const s = await Promise.all(ps.map((p) => p.$$eval(".rangs li", (e) => e.map((x) => x.textContent).join("|")))); assert.equal(new Set(s).size, 1, "classements différents"); assert.equal(s[0].split("|").length, 46);
       await large(ps[1], "classement mobile"); await photo(a, "foule-fin", true); await photo(ps[1], "foule-fin-mobile"); bots.forEach((b) => b.close());
@@ -111,7 +111,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       for (let i = 1; i <= 4; i++) {
         await Promise.all([a, b, c].map((p) => q(p, i))); const t = await Promise.all([a, b, c].map((p) => p.textContent(".question"))); assert.equal(new Set(t).size, 1);
         await Promise.all([a, b, c].map((p) => p.fill("#reponse", "France"))); await Promise.all([a, b, c].map((p) => p.click("#valider")));
-        if (i === 1) { await Promise.all([a, b, c].map((p) => p.waitForSelector("text=/Suite dans \\d+ s/"))); await photo(a, "suite"); { const [x, y] = await Promise.all(["#pause", "#pret"].map((z) => a.locator(z).boundingBox())); assert.ok(Math.abs(x.y + x.height / 2 - y.y - y.height / 2) < 3, "boutons empilés"); } await photo(b, "suite-mobile"); await large(b, "décompte mobile"); }
+        if (i === 1) { await Promise.all([a, b, c].map((p) => p.waitForSelector("text=/Suite dans \\d+ s/"))); await photo(a, "suite"); { const [x, y] = await Promise.all(["#pause", "#pret"].map((z) => a.locator(z).boundingBox())); assert.ok(Math.abs(x.y + x.height / 2 - y.y - y.height / 2) < 3, "boutons empilés"); } assert.deepEqual(await a.$$eval(".pupitre q", (l) => l.map((x) => x.textContent)), ["France", "France", "France"]); await photo(b, "suite-mobile"); await large(b, "décompte mobile"); }
         if (i < 4) for (const p of [a, b, c]) await p.click("#pret");
       }
       // sans attendre la fin du décompte : la question suivante vient quand tout le monde a appuyé
@@ -131,7 +131,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       for (let i = 1; i <= 20; i++) { await Promise.all(ps.map((p) => q(p, i))); if (i === 3) await photo(a, "quatre"); await Promise.all(ps.map((p, j) => p.click(`[data-choix="${j}"]`))); if (i === 3) { await a.waitForSelector(".pupitre >> text=/^\\+\\d+$/"); await photo(a, "quatre-gains"); } }
       await Promise.all(ps.map((p) => p.waitForSelector(".recap", { timeout: 9000 })));
       await a.waitForTimeout(500); for (const l of await a.$$eval(".tableau tbody tr", (l) => l.map((x) => [...x.querySelectorAll("td")].map((t) => +t.textContent)))) { assert.equal(l.length, 21); assert.equal(l[0], l.slice(1).reduce((x, y) => x + y, 0)); }
-      await ps[1].setViewportSize({ width: 390, height: 844 }); await large(ps[1], "tableau mobile"); await photo(ps[1], "tableau-mobile"); await a.locator(".tableau").scrollIntoViewIfNeeded(); await photo(a, "tableau");
+      await ps[1].setViewportSize({ width: 390, height: 844 }); await large(ps[1], "tableau mobile"); await photo(ps[1], "tableau-mobile"); await a.locator(".tableau").scrollIntoViewIfNeeded(); await photo(a, "tableau"); assert.equal(await a.locator(".recap .autres span").count(), 60); await a.locator(".recap").scrollIntoViewIfNeeded(); await photo(a, "recap");
       const s = await Promise.all(ps.map((p) => p.$$eval(".pupitre", (e) => e.map((x) => x.textContent).sort().join())));
       assert.equal(new Set(s).size, 1, "scores différents selon les écrans");
       // l'hôte change les réglages depuis les résultats puis relance

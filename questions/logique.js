@@ -18,6 +18,9 @@ function num(r, q, bon, pieges, e, suf = "", plus = {}) {
   return { q, c: c.map((x) => fr(x) + suf), e, libre: { nb: bon }, ...plus };
 }
 const mots = (r, q, bon, faux, e, plus = {}) => ({ q, c: [bon, ...r.mix([...new Set(faux)].filter((x) => x !== bon)).slice(0, 3)], e, libre: { ok: [bon] }, ...plus });
+// jeux de lettres : une lettre fausse et c'est faux, mais tout mot de la catégorie qui convient est juste
+const exact = (ok) => ({ ok, strict: true });
+const trous = (m) => [...nue(m)].map((l) => ("AEIOUY".includes(l) ? "_" : l)).join(" "), trie = (m) => [...nue(m)].sort().join("");
 const choix = (r, q, bon, faux, e, plus = {}) => ({ ...mots(r, q, bon, faux, e, plus), libre: undefined });
 const suite = (r, t, pieges, e, plus) => num(r, `Quel nombre complète cette suite : ${t.slice(0, -1).map(fr).join(" ; ")} ; … ?`, t.at(-1), pieges, e, "", plus);
 
@@ -108,11 +111,11 @@ const MOTS = {
     const [m, c] = r.un(PETITS.filter((x) => UN[x[1]])), n = nue(m); let x = n, i = 0;
     do x = r.mix([...n]).join(""); while ((x === n || x[0] === n[0]) && ++i < 20);
     const pres = CATS[c].filter((y) => y !== m).sort((a, b) => Math.abs(a.length - m.length) - Math.abs(b.length - m.length)).slice(0, 5);
-    return mots(r, `Remettez ces lettres dans l'ordre pour trouver ${UN[c]} : ${[...x].join(" ")}`, m, pres, [`Le mot est « ${m} ».`, `On utilise chaque lettre une seule fois. Il y a ${n.length} lettres : commencer par repérer les voyelles (${[...n].filter((l) => "AEIOUY".includes(l)).join(", ")}) aide à retrouver les syllabes.`], { sec: 10 });
+    return mots(r, `Remettez ces lettres dans l'ordre pour trouver ${UN[c]} : ${[...x].join(" ")}`, m, pres, [`Le mot est « ${m} ».`, `On utilise chaque lettre une seule fois. Il y a ${n.length} lettres : commencer par repérer les voyelles (${[...n].filter((l) => "AEIOUY".includes(l)).join(", ")}) aide à retrouver les syllabes.`], { sec: 10, libre: exact(CATS[c].filter((y) => trie(y) === trie(m))) });
   },
   voyelles(r) {
-    const [m, c] = r.un(PETITS.filter((x) => UN[x[1]] && x[0].length > 5)), n = nue(m), t = [...n].map((l) => ("AEIOUY".includes(l) ? "_" : l)).join(" ");
-    return mots(r, `Les voyelles ont disparu. Trouvez ${UN[c]} : ${t}`, m, CATS[c].filter((y) => y !== m), [`Le mot est « ${m} ».`, `Les consonnes restent dans l'ordre : ${[...n].filter((l) => !"AEIOUY".includes(l)).join(", ")}. Il manque ${[...n].filter((l) => "AEIOUY".includes(l)).length} voyelles.`]);
+    const [m, c] = r.un(PETITS.filter((x) => UN[x[1]] && x[0].length > 5)), n = nue(m), t = trous(m);
+    return mots(r, `Les voyelles ont disparu. Trouvez ${UN[c]} : ${t}`, m, CATS[c].filter((y) => y !== m), [`Le mot est « ${m} ».`, `Les consonnes restent dans l'ordre : ${[...n].filter((l) => !"AEIOUY".includes(l)).join(", ")}. Il manque ${[...n].filter((l) => "AEIOUY".includes(l)).length} voyelles.`], { libre: exact(CATS[c].filter((y) => trous(y) === t)) });
   },
   alphabet(r) {
     const c = r.un(Object.keys(CATS).filter((k) => k !== "sports de ballon")), t = r.mix(CATS[c].filter((m) => !/[ -]/.test(m))).slice(0, 4), o = [...t].sort((a, b) => (nue(a) < nue(b) ? -1 : 1)), i = r.un([0, 3]);
@@ -120,7 +123,7 @@ const MOTS = {
   },
   codeMot(r) {
     const [m, c] = r.un(PETITS.filter((x) => x[0].length < 7)), n = nue(m), v = [...n].map((l) => ABC.indexOf(l) + 1);
-    return mots(r, `Si A = 1, B = 2, C = 3 et ainsi de suite, quel mot s'écrit ${v.join(" - ")} ?`, m, PETITS.filter((x) => x[0] !== m && x[0].length === m.length).map((x) => x[0]), [`Le mot est « ${m} ».`, `On remplace chaque nombre par la lettre de ce rang : ${v.map((x, i) => `${x} = ${n[i]}`).join(", ")}.`], { sec: 10 });
+    return mots(r, `Si A = 1, B = 2, C = 3 et ainsi de suite, quel mot s'écrit ${v.join(" - ")} ?`, m, PETITS.filter((x) => x[0] !== m && x[0].length === m.length).map((x) => x[0]), [`Le mot est « ${m} ».`, `On remplace chaque nombre par la lettre de ce rang : ${v.map((x, i) => `${x} = ${n[i]}`).join(", ")}.`], { sec: 10, libre: exact([m]) });
   },
   sommeMot(r) {
     const n = nue(r.un(PETITS.filter((x) => x[0].length < 6))[0]), v = [...n].map((l) => ABC.indexOf(l) + 1), s = v.reduce((a, b) => a + b);
