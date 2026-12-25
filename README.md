@@ -32,15 +32,21 @@ Aucune adresse e-mail n'est demandée : un mot de passe oublié ne peut pas êtr
 
 Police : Figtree, licence SIL Open Font (`LICENCE-POLICE-FIGTREE.txt`).
 
-## Fichiers
+## Questions
 
-- `public/faits.js` et `public/faits2.js` : la base de faits. Pour ajouter des questions, ajouter `clé=réponse` sur la ligne du bon niveau.
-- `public/moteur.js` : fabrique une manche, corrige les réponses et compte les points.
-- `public/notes1.js` à `notes4.js` : le détail affiché pour chaque fait. Tout nouveau fait doit avoir sa note, `npm test` le vérifie.
-- `public/explications.js` : compose les explications, calculs et logique compris.
-- `public/emblemes.js` : icône et couleur de chaque catégorie.
+Le serveur fabrique les manches et envoie seulement vingt questions à la fois. Il évite celles que le joueur a déjà vues.
+
+- `questions/faits.js`, `faits2.js` : la base de faits écrite pour le jeu. Pour ajouter des questions, ajouter `clé=réponse` sur la ligne du bon niveau, puis sa note dans `questions/notes1.js` à `notes4.js`.
+- `banque/` : environ 36 000 fiches tirées de bases libres (voir `SOURCES.md`). Dossier produit par `outils/construire.py`, à ne pas modifier à la main. `questions/banque.js` en fait des questions.
+- `questions/logique.js`, `questions/maths.js` : énigmes et calculs créés à la volée, avec leur explication et parfois un dessin.
+- `questions/moteur.js` : assemble une manche. `questions/explications.js` : compose les explications.
+
+## Autres fichiers
+
+- `public/regles.js` : catégories, correction et points, communs au navigateur et au serveur.
+- `public/figures.js` : trace les énigmes dessinées. `public/emblemes.js` : icône et couleur de chaque catégorie.
 - `public/reseau.js` : connexion entre joueurs. `public/app.js` : écrans et déroulement.
-- `server.js` : sert les fichiers et relaie les joueurs. `comptes.js` : comptes, photos, amis, statistiques.
+- `server.js` : sert les fichiers et les questions, relaie les joueurs. `comptes.js` : comptes, photos, amis, statistiques.
 
 `npm test` vérifie la base, les manches, les explications, les comptes et une salle de cent joueurs. `test/navigateur.js` joue de vraies parties dans un navigateur (Playwright requis).
 

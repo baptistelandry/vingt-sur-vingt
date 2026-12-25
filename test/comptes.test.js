@@ -1,6 +1,6 @@
 const test = require("node:test"), assert = require("node:assert");
 const { PGlite } = require("@electric-sql/pglite");
-const { creer } = require("../comptes.js"), M = require("../public/moteur.js");
+const { creer } = require("../comptes.js"), M = require("../questions/moteur.js");
 
 test("comptes, amis, invitations et statistiques", async () => {
   const recus = [], c = creer(new PGlite(), { enLigne: () => true, previens: (id, m) => { recus.push([id, m]); return true; } });

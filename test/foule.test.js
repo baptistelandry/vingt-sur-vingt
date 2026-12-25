@@ -29,7 +29,7 @@ test("une salle de cent joueurs reste d'accord", async (t) => {
   const f = (i) => js[0].liste.get(js[i].vous);
   assert.equal(Object.keys(f(5)).length, 21); assert.equal(f(1).r0, undefined); assert.deepEqual(f(0).r0, [0, 0.123]);
   assert.ok(js[0].octets < 150000, "trop de données : " + js[0].octets);
-  const r = await fetch(URL_SITE + "/notes1.js"); assert.equal(r.headers.get("content-encoding"), "gzip"); assert.match(await r.text(), /NOTES/);
+  const r = await fetch(URL_SITE + "/app.js"); assert.equal(r.headers.get("content-encoding"), "gzip"); assert.match(await r.text(), /Regles/);
   for (const u of ["/../server.js", "/%2e%2e/server.js", "/photo/x.jpg", "/photo/" + "a".repeat(20) + ".jpg"]) assert.equal((await fetch(URL_SITE + u)).status, 404, u);
   js.forEach((j) => j.ws.close());
 });

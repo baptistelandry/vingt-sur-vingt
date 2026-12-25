@@ -1,12 +1,12 @@
 // Parcours réels dans un navigateur. Usage : node test/navigateur.js <parcours> [dossier de captures]
 // Le serveur doit tourner avec BASE_LOCALE=1 ; adresse dans URL_SITE.
-const { chromium } = require("playwright"), assert = require("node:assert"), WebSocket = require("ws"), M = require("../public/moteur.js");
+const { chromium } = require("playwright"), assert = require("node:assert"), WebSocket = require("ws"), M = require("../questions/moteur.js");
 const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dossier] = process.argv;
 (async () => {
   const nav = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }), erreurs = [];
   const vite = ["quatre", "foule"].includes(quoi); // l'attente de lecture entre deux questions est raccourcie
   const ouvre = async (n, l = 1200, h = 900, chemin = "/") => { const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage();
-    if (vite) await p.addInitScript(() => { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 3500 && ms <= 9000 && ms !== 6000 && ms !== 8000 ? ms / 10 : ms, ...a); });
+    if (vite) await p.addInitScript(() => { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 3500 && ms <= 11000 && ms !== 6000 && ms !== 8000 ? ms / 10 : ms, ...a); });
     p.on("pageerror", (e) => erreurs.push(n + " " + e.message)); await p.goto(URL_SITE + chemin); if (n) await p.fill("#pseudo", n); return p; };
   const photo = (p, nom, tout) => dossier && p.screenshot({ path: `${dossier}/${nom}.png`, fullPage: !!tout });
   const large = async (p, ou) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "déborde : " + ou);
@@ -17,7 +17,11 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       assert.deepEqual(await p.$$eval(".mosaique button", (l) => l.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent)), []); await p.click('[data-toutes="0"]'); assert.ok(await p.isDisabled("#jouer"));
       await p.click('[data-cat="sport"]'); await p.click('[data-cat="mus"]'); await p.click('[data-libre="true"]'); await p.click('[data-niveau="3"]');
       await p.click('[data-mode="1"]'); await p.click("#jouer");
-      for (let i = 1; i <= 20; i++) {
+      // les secondes défilent avant et après la réponse
+      const s = async () => { const t = await p.textContent("#secondes"); assert.match(t, /^\d+ s$/); return parseInt(t); };
+      await q(p, 1); const s1 = await s(); await p.waitForTimeout(2200); const s2 = await s(); assert.ok(s2 < s1, `${s1} puis ${s2}`);
+      await p.fill("#reponse", "abcd"); await p.keyboard.press("Enter"); await p.waitForSelector("#suivante"); const s3 = await s(); await p.waitForTimeout(2200); assert.ok((await s()) < s3, "le temps s'arrête après la réponse"); await p.click("#suivante");
+      for (let i = 2; i <= 20; i++) {
         await q(p, i); assert.match(await p.textContent(".domaine"), /Sport|Musique/);
         if (i % 3) { await p.fill("#reponse", i % 2 ? "réponse abcd" : "football"); await p.keyboard.press("Enter"); } else await p.click("#passer");
         await p.waitForSelector("#suivante"); assert.ok((await p.textContent("#suite p")).length > 12); if (i === 4) await photo(p, "ecrit"); await p.click("#suivante");
@@ -40,6 +44,21 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       assert.equal(await p.evaluate(() => localStorage.getItem("vsv-records2")), "{}");
       await p.click("#encore"); await q(p, 1); assert.equal(await p.locator(".temps").count(), 0);
       await q(m, 1); await m.click('[data-choix="1"]'); await m.waitForSelector(".lecon"); await m.waitForTimeout(500); await large(m, "leçon mobile"); await photo(m, "entrainement-mobile", true);
+    },
+    // énigmes dessinées, sur ordinateur et sur mobile
+    async logique() {
+      const p = await ouvre("Awa", 1200, 900), vus = new Set(); let figures = 0;
+      await p.click('[data-toutes="0"]'); await p.click('[data-cat="logique"]'); await p.click('[data-mode="1"]'); await p.click('[data-niveau="6"]'); await p.click("#jouer");
+      for (let m = 0; m < 2; m++) {
+        for (let i = 1; i <= 20; i++) {
+          await q(p, i); vus.add(await p.textContent(".jeu"));
+          if (await p.locator(".figure, .dessins").count()) { figures++; await p.setViewportSize({ width: 360, height: 780 }); await large(p, "énigme mobile"); await photo(p, `logique-m${figures}`); await p.setViewportSize({ width: 1200, height: 900 }); await photo(p, `logique${figures}`); }
+          await p.keyboard.press("a"); await p.click("#suivante");
+        }
+        await p.waitForSelector(".recap"); await photo(p, "logique-fin", true); if (!m) await p.click("#encore");
+      }
+      assert.ok(figures >= 6, "trop peu de figures : " + figures);
+      await p.goto(URL_SITE + "/sources.html"); await p.waitForSelector("text=OpenQuizzDB"); await photo(p, "sources", true);
     },
     // six vrais navigateurs et quarante joueurs simulés
     async foule() {
@@ -92,6 +111,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       for (let i = 1; i <= 4; i++) {
         await Promise.all([a, b, c].map((p) => q(p, i))); const t = await Promise.all([a, b, c].map((p) => p.textContent(".question"))); assert.equal(new Set(t).size, 1);
         await Promise.all([a, b, c].map((p) => p.fill("#reponse", "France"))); await Promise.all([a, b, c].map((p) => p.click("#valider")));
+        if (i === 1) { await Promise.all([a, b, c].map((p) => p.waitForSelector("text=/Suite dans \\d+ s/"))); await photo(a, "suite"); await photo(b, "suite-mobile"); await large(b, "décompte mobile"); }
       }
       await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#jouer");
       await q(a, 5); await a.click("#passer"); await c.click("#passer"); await q(a, 6);

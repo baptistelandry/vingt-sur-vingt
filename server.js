@@ -2,6 +2,7 @@
 const http = require("node:http"), zlib = require("node:zlib"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const { WebSocketServer } = require("ws");
 const { creer, Erreur, JOURS } = require("./comptes.js");
+const Moteur = require("./questions/moteur.js"), Explique = require("./questions/explications.js");
 
 // Base de données : PostgreSQL en ligne, base locale de test avec BASE_LOCALE=1.
 // Sans l'une ni l'autre, le jeu marche mais les comptes restent désactivés.
@@ -23,14 +24,52 @@ const corps = (req, max = 20000) => new Promise((ok, non) => {
   req.on("end", () => { try { const b = JSON.parse(t || "{}"); if (!b || typeof b !== "object" || Array.isArray(b)) throw 0; ok(b); } catch { non(new Erreur(400, "Demande invalide.")); } });
   req.on("error", non);
 });
+
+/* ---------- questions ---------- */
+// Les manches se jouent sans compte. Une même manche demandée par cent joueurs n'est fabriquée qu'une fois.
+const manches = new Map(), MAX_MANCHES = 200;
+const ordre = (b) => {
+  const niveau = Math.min(10, Math.max(1, b.l | 0));
+  if (typeof b.s !== "string" || !/^[a-z0-9]{1,40}$/.test(b.s)) throw new Erreur(400, "Manche invalide.");
+  return [b.s, niveau, Moteur.options(b.o)];
+};
+function questions(b) {
+  const o = ordre(b), cle = JSON.stringify(o);
+  let x = manches.get(cle);
+  if (x) manches.delete(cle);
+  else {
+    const qs = Moteur.manche(...o).map(({ s, e, fam, ...q }) => ({ ...q, e: Explique({ ...q, s, e }) }));
+    x = zlib.gzipSync(JSON.stringify({ qs }));
+    if (manches.size >= MAX_MANCHES) manches.delete(manches.keys().next().value);
+  }
+  manches.set(cle, x);
+  return x;
+}
+const JEU = {
+  // prépare une manche sans question déjà vue par ce joueur
+  manche: (b) => Moteur.prepare(Math.min(10, Math.max(1, b.niveau | 0)), b.opts, typeof b.vues === "string" ? b.vues.split(" ").slice(-12000) : []),
+  // explication qui tient compte de la réponse écrite par le joueur
+  lecon: (b) => { const q = Moteur.manche(...ordre(b))[b.i | 0]; if (!q || typeof b.rep !== "string") throw new Erreur(400, "Question invalide."); return Explique(q, b.rep.slice(0, 60)); },
+};
+// au plus 240 demandes par minute et par adresse, pour qu'une classe entière puisse jouer
+const demandes = new Map();
+setInterval(() => demandes.clear(), 60000).unref();
+function freine(ip) { const n = (demandes.get(ip) || 0) + 1; demandes.set(ip, n); if (n > 240) throw new Erreur(429, "Trop de demandes. Réessayez dans une minute."); }
+
 async function api(req, res, nom) {
   const envoie = (code, o, entetes = {}) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...entetes }); res.end(JSON.stringify(o)); };
   try {
     if (nom === "etat" && req.method === "GET") return envoie(200, { comptes: !!comptes, moi: comptes ? await comptes.qui(jetonDe(req)) : null });
     if (req.method !== "POST") throw new Erreur(405, "Méthode refusée.");
     if (!memeSite(req)) throw new Erreur(403, "Origine refusée.");
-    if (!comptes) throw new Erreur(503, "Les comptes ne sont pas encore activés sur ce site.");
     const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    if (nom === "questions") {
+      const x = questions(await corps(req)), gz = /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding", ...(gz ? { "Content-Encoding": "gzip" } : {}) });
+      return void res.end(gz ? x : zlib.gunzipSync(x));
+    }
+    if (Object.hasOwn(JEU, nom)) { freine(ip); return envoie(200, JEU[nom](await corps(req, nom === "manche" ? 130000 : 20000))); }
+    if (!comptes) throw new Erreur(503, "Les comptes ne sont pas encore activés sur ce site.");
     const { jeton, ...r } = await comptes.appel(nom, await corps(req, nom === "photo" ? 120000 : 20000), jetonDe(req), ip);
     const sur = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
     envoie(200, r, jeton === undefined ? {} : { "Set-Cookie": `vsv=${jeton}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${jeton ? JOURS * 86400 : 0}${sur}` });

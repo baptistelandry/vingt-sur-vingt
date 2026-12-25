@@ -1,17 +1,11 @@
 // Moteur de questions : à partir d'une graine et d'un niveau, fabrique toujours
 // la même manche de 20 questions. Tous les joueurs d'une partie partagent la
 // graine, donc voient exactement les mêmes questions.
+// Fonctionne sur le serveur : le navigateur reçoit seulement les vingt questions.
+const Regles = require("../public/regles.js"), Banque = require("./banque.js"), Logique = require("./logique.js"), Calculs = require("./maths.js");
+const { FAITS } = require("./faits.js");
 const Moteur = (() => {
-  const F = typeof FAITS !== "undefined" ? FAITS : require("./faits.js").FAITS;
-  const DOMAINES = {
-    maths: "Mathématiques", logique: "Logique et intelligence", lit: "Littérature", lang: "Langue française",
-    hist: "Histoire", geo: "Géographie", sci: "Physique et chimie", nat: "Nature et corps humain",
-    astro: "Astronomie", cine: "Cinéma", mus: "Musique", art: "Arts et architecture", sport: "Sport",
-    myth: "Mythologie", tech: "Technologie", gastro: "Gastronomie", philo: "Philosophie", eco: "Économie et société",
-  };
-  const NIVEAUX = ["Débutant", "Curieux", "Collégien", "Lycéen", "Bachelier", "Étudiant", "Érudit", "Professeur", "Savant", "Génie"];
-  const NB = 20;
-
+  const F = FAITS, { NB, norme, lireNombre, options, empreinte } = Regles;
   // Réponses trop proches pour figurer ensemble dans un même choix
   const PROCHES = [
     ["trompeur", "qui cherche à induire en erreur"], ["qui parle peu", "qui s'exprime en peu de mots", "résumé en peu de mots"],
@@ -122,8 +116,6 @@ const Moteur = (() => {
   ];
 
   /* ---------- réponses écrites ---------- */
-  const norme = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ł/g, "l").replace(/ø/g, "o").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9₀-₉]+/g, " ").trim().replace(/^(?:(?:le|la|les|l|un|une|des|du|de|d|en|au|aux|il|elle|c est) )+(?=.)/, "").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").trim();
   const SYN = {
     "royaume uni": ["angleterre", "grande bretagne", "uk"], "etats unis": ["usa", "us", "amerique", "etats unis d amerique"], pekin: ["beijing"], kiev: ["kyiv"], birmanie: ["myanmar"], tchequie: ["republique tcheque"],
     "emirats arabes unis": ["emirats", "eau"], "pays bas": ["hollande"], "coree du sud": ["coree"], "allemagne de l ouest": ["allemagne", "rfa"], "republique democratique du congo": ["rdc", "congo kinshasa", "congo"], mexico: ["mexico city"], "new delhi": ["delhi"], washington: ["washington dc"],
@@ -148,35 +140,6 @@ const Moteur = (() => {
     }
     return [...f];
   }
-  function distance(a, b) {
-    let l = Array.from({ length: b.length + 1 }, (_, i) => i), av = [];
-    for (let i = 1; i <= a.length; i++) {
-      const n = [i];
-      for (let j = 1; j <= b.length; j++) {
-        n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] !== b[j - 1]));
-        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], av[j - 2] + 1);
-      }
-      av = l; l = n;
-    }
-    return l[b.length];
-  }
-  const lireNombre = (s) => {
-    const t = String(s).replace(/[−–]/g, "-").replace(/(\d)[\s\u202f\u00a0](?=\d{3})/g, "$1").match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+))?/);
-    return t ? +t[1].replace(",", ".") / (t[2] ? +t[2] : 1) : NaN;
-  };
-  function ecritJuste(q, texte) {
-    const l = q.libre;
-    if (!l || typeof texte !== "string" || !texte.trim()) return false;
-    if ("nb" in l) return Math.abs(lireNombre(texte) - l.nb) < 0.0051;
-    const t = norme(texte);
-    if (!t) return false;
-    if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
-    if (l.strict || (l.non || []).includes(t)) return false;
-    // petites fautes de frappe tolérées, selon la longueur du mot
-    return l.ok.some((x) => { const n = norme(x), tol = n.length < 5 || /\d/.test(n) ? 0 : n.length < 9 ? 1 : 2; return tol && Math.abs(n.length - t.length) <= tol && distance(n, t) <= tol; });
-  }
-  const juste = (q, rep) => !!rep && (typeof rep[0] === "string" ? ecritJuste(q, rep[0]) : rep[0] === q.bon);
-
   // un QCM peut se jouer en réponse libre si la réponse est courte et sans ambiguïté
   function qcmLibre(x) {
     const a = x.c[0], n = norme(a);
@@ -237,40 +200,56 @@ const Moteur = (() => {
     return { q: date ? f.q1 : f.q, c: pris.map((x) => x.k), s: { f, x: pris[0], pris }, k: (date ? "d:" : "n:") + pris.map((x) => x.k).sort().join("|") };
   }
   const jouable = (f) => (f.type === "paires" ? /[vk]/.test(f.libre || "") : f.type === "dates" ? !!f.q : f.type === "qcm");
-  function question(r, d, n, libre) {
-    if (d === "maths" || d === "logique") {
-      let x; do x = r.un((d === "maths" ? MATHS : LOGIQUE)[n - 1])(r); while (libre && !x.libre);
-      return { ...x, k: x.q };
+  const banque = Banque({ formes, norme, conflit, nbDe });
+  // énigmes et calculs : on choisit d'abord un genre, puis une famille de ce genre
+  function calcul(r, d, n, libre) {
+    // stock du niveau presque épuisé : on emprunte aux niveaux voisins
+    if (ecart > 1) n = Math.min(10, Math.max(1, n + r.e(-(ecart >> 1), ecart >> 1)));
+    const G = d === "maths" ? [[3, MATHS[n - 1], "m"], [5, Calculs.NIVEAUX[n - 1]]] : (([m, s, dd, p, f]) => [[2, m], [2, s], [2, LOGIQUE[n - 1], "s"], [3, dd], [3, p], [libre ? 1 : 5, f], [1, null]])(Logique.NIVEAUX[n - 1]);
+    const g = G.filter((x) => !x[1] || x[1].length);
+    let t = r() * g.reduce((a, x) => a + x[0], 0), i = 0;
+    while (i < g.length - 1 && (t -= g[i][0]) >= 0) i++;
+    if (!g[i][1]) { // énigme écrite à la main
+      const l = Logique.ENIGMES.filter((x) => Math.abs(x.n - n) <= ecart + 1), x = r.un(l);
+      return libre || !x ? null : { q: x.q, c: x.c, k: "e:" + x.q, e: { court: x.m, detail: [x.m] }, fam: "enigme" };
     }
-    const src = F.filter((f) => f.d === d && (!libre || jouable(f))), poids = src.map((f) => {
+    const f = r.un(g[i][1]), x = f(r);
+    if (libre && !x.libre) return null;
+    // les anciennes familles sont expliquées par explications.js
+    const k = g[i][2] ? x.q : x.q + (x.fig ? JSON.stringify(x.fig) : "") + (x.figs ? JSON.stringify(x.figs[0]) : /l'intrus \?$/.test(x.q) ? [...x.c].sort().join() : "");
+    return { ...x, k, e: x.e && { court: x.e.join(" "), detail: x.e }, fam: (g[i][2] || "") + (f.nom || (f.nom = "f" + ++familles)) };
+  }
+  let familles = 0;
+  function question(r, d, n, libre) {
+    const sources = [], src = F.filter((f) => f.d === d && (!libre || jouable(f)));
+    for (const f of src) {
       const p = f.rows.filter((x) => Math.abs(x.n - n) <= 1 && (!libre || f.type !== "qcm" || qcmLibre(x))).length;
-      return f.type === "nombres" || (f.type === "dates" && !libre) ? Math.min(p, 8) : p;
-    });
-    let t = r() * poids.reduce((a, b) => a + b, 0), i = 0;
-    while (i < src.length - 1 && (t -= poids[i]) >= 0) i++;
-    return deFait(r, src[i], n, libre);
+      if (p) sources.push([f.type === "nombres" || (f.type === "dates" && !libre) ? Math.min(p, 8) : p, () => deFait(r, f, n, libre)]);
+    }
+    if (d === "maths" || d === "logique") sources.push([90, () => calcul(r, d, n, libre)]);
+    sources.push(...banque(r, d, n, libre, ecart, sources.reduce((a, x) => a + x[0], 0)));
+    let t = r() * sources.reduce((a, x) => a + x[0], 0), i = 0;
+    while (i < sources.length - 1 && (t -= sources[i][0]) >= 0) i++;
+    return sources[i][1]();
   }
 
-  const TOUS = Object.keys(DOMAINES);
-  // options de manche nettoyées : domaines connus, dans un ordre fixe
-  function options(o) {
-    const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
-    return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
-  }
   // les 20 domaines de la manche : chacun revient aussi souvent que les autres
   function domaines(graine, n, cats) {
     const r = alea(`${graine}/${n}/ordre`), l = [];
     while (l.length < NB) l.push(...r.mix(cats));
     return r.mix(l.slice(0, NB));
   }
+  // les autres choix ne passent jamais pour une faute de frappe
+  const ferme = ({ libre: l, c }) => { if (!l.ok) return l; const ok = l.ok.map(norme); return { ...l, non: [...new Set([...(l.non || []), ...c.slice(1).map(norme)])].filter((x) => !ok.includes(x)) }; };
   function fabrique(graine, n, o, d, i, t) {
     const r = alea(`${graine}/${n}/${i}/${t}/${o.libre ? "l" : "q"}`);
-    ecart = t < 60 ? 1 : t < 140 ? 2 : 4;
+    ecart = t < 60 ? 1 : t < 130 ? 2 : t < 200 ? 4 : 6;
     let x, e = 0;
-    do x = question(r, d, n, o.libre); while (new Set(x.c).size < 4 && ++e < 40);
-    const c = r.mix(x.c), calcul = d === "maths" || d === "logique";
-    const duree = (calcul ? 20 + 2 * n : 20) + (o.libre ? 15 : 0);
-    return { d, q: x.q, c, bon: c.indexOf(x.c[0]), reponse: x.c[0], k: x.k, s: x.s, libre: o.libre ? x.libre : null, duree, grace: grace(x, d, n, o.libre, duree) };
+    do x = question(r, d, n, o.libre); while ((!x || new Set(x.c).size < 4 || /undefined|NaN/.test(x.c.join()) || (o.libre && !x.libre)) && ++e < 200);
+    const ordre = r.mix([0, 1, 2, 3]), c = x.figs ? ordre.map((_, j) => "Figure " + "ABCD"[j]) : ordre.map((j) => x.c[j]), bon = ordre.indexOf(0), reponse = c[bon];
+    const calcule = d === "maths" || d === "logique", lettres = x.q.length + (o.libre || x.figs ? 0 : c.join("").length);
+    const duree = Math.round((calcule ? 20 + 2 * n : 20) + (x.sec || 0) + (o.libre ? 15 : 0) + Math.max(0, lettres - 200) / 20);
+    return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x) : null, duree, grace: grace({ q: x.q, c: x.figs ? ["", "", "", ""] : x.c }, d, n, o.libre, duree) };
   }
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {
@@ -280,18 +259,18 @@ const Moteur = (() => {
   // prépare une manche sans question déjà vue : pour chaque place, on retire
   // jusqu'à trouver du neuf ; à défaut, on prend la question vue il y a le plus longtemps
   function prepare(niveau, opts, vues) {
-    const graine = Math.random().toString(36).slice(2, 12), o = options(opts), rang = new Map([...vues].map((k, i) => [k, i])), pris = new Set();
+    const graine = Math.random().toString(36).slice(2, 12), o = options(opts), rang = new Map([...vues].map((k, i) => [k, i])), pris = new Set(), fam = new Map();
     const t = domaines(graine, niveau, o.cats).map((d, i) => {
       let mieux = null;
       for (let e = 0; e < 250; e++) {
-        const k = fabrique(graine, niveau, o, d, i, e).k;
-        if (pris.has(k)) continue;
+        const { k, fam: g } = fabrique(graine, niveau, o, d, i, e);
+        if (pris.has(k) || (g && e < 200 && (fam.get(g) || 0) >= (e < 40 ? 1 : e < 100 ? 2 : 4))) continue;
         const a = rang.has(k) ? rang.get(k) : -1;
-        if (!mieux || a < mieux.a) mieux = { a, e, k };
+        if (!mieux || a < mieux.a) mieux = { a, e, k, g };
         if (a < 0) break;
       }
       mieux ||= { e: 0, k: "" };
-      pris.add(mieux.k);
+      pris.add(mieux.k); if (mieux.g) fam.set(mieux.g, (fam.get(mieux.g) || 0) + 1);
       return mieux.e;
     });
     return { graine, t };
@@ -302,14 +281,6 @@ const Moteur = (() => {
     const s = 1.5 + lettres / 22 + (libre ? 1.5 + String(x.c[0]).length * 0.3 : 0) + (d === "maths" || d === "logique" ? n * 0.6 : 0);
     return Math.min(0.35, s / duree);
   }
-  // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 pendant le temps de lecture,
-  // puis baisse doucement au début et plus vite ensuite, jusqu'à 40 à la dernière seconde.
-  function points(q, rep) {
-    if (!juste(q, rep)) return 0;
-    const g = q.grace || 0, t = Math.min(1, Math.max(0, +rep[1] || 0));
-    return Math.round(100 - 60 * Math.max(0, (t - g) / (1 - g)) ** 1.3);
-  }
-
-  return { DOMAINES, NIVEAUX, NB, manche, prepare, options, points, juste, norme };
+  return { ...Regles, manche, prepare };
 })();
-if (typeof module !== "undefined") module.exports = Moteur;
+module.exports = Moteur;

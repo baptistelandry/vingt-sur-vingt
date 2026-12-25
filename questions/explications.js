@@ -183,6 +183,7 @@ const Explique = (() => {
   const jointes = (l) => l.filter(Boolean).join(" ");
   function explique(q, ecrit) {
     const c = q.c.filter((x) => x !== q.reponse), s = q.s;
+    if (q.e) return { autres: [], aussi: [], ...q.e };
     if (!s) {
       const r = calcul(q) || [q.reponse, ""];
       return { court: jointes([fin(maj(r[0])), r[1]]), detail: [fin(maj(r[0])), r[1]].filter(Boolean), autres: [], aussi: [] };
@@ -220,6 +221,6 @@ const Explique = (() => {
     }
     return { court: jointes([phrase, n[0]]), detail: [phrase, ...n], autres, aussi };
   }
-  return Object.assign(explique, { phraseDe, blocs });
+  return Object.assign(explique, { phraseDe, blocs, article });
 })();
 if (typeof module !== "undefined") module.exports = Explique;

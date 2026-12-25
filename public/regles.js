@@ -1,0 +1,67 @@
+// Règles communes au navigateur et au serveur : domaines, niveaux, correction, points.
+const Regles = (() => {
+  const DOMAINES = {
+    maths: "Mathématiques", logique: "Logique et intelligence", lit: "Littérature", lang: "Langue française",
+    hist: "Histoire", geo: "Géographie", sci: "Physique et chimie", nat: "Nature et corps humain",
+    astro: "Astronomie", cine: "Cinéma", mus: "Musique", art: "Arts et architecture", sport: "Sport",
+    myth: "Mythologie et religions", tech: "Technologie", gastro: "Gastronomie", philo: "Philosophie et psychologie", eco: "Économie et société",
+  };
+  const NIVEAUX = ["Débutant", "Curieux", "Collégien", "Lycéen", "Bachelier", "Étudiant", "Érudit", "Professeur", "Savant", "Génie"];
+  const NB = 20;
+
+  const norme = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ł/g, "l").replace(/ø/g, "o").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9₀-₉]+/g, " ").trim().replace(/^(?:(?:le|la|les|l|un|une|des|du|de|d|en|au|aux|il|elle|c est) )+(?=.)/, "").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").trim();
+  function distance(a, b) {
+    let l = Array.from({ length: b.length + 1 }, (_, i) => i), av = [];
+    for (let i = 1; i <= a.length; i++) {
+      const n = [i];
+      for (let j = 1; j <= b.length; j++) {
+        n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], av[j - 2] + 1);
+      }
+      av = l; l = n;
+    }
+    return l[b.length];
+  }
+  const lireNombre = (s) => {
+    const t = String(s).replace(/[−–]/g, "-").replace(/(\d)[\s\u202f\u00a0](?=\d{3})/g, "$1").match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+))?/);
+    return t ? +t[1].replace(",", ".") / (t[2] ? +t[2] : 1) : NaN;
+  };
+  function ecritJuste(q, texte) {
+    const l = q.libre;
+    if (!l || typeof texte !== "string" || !texte.trim()) return false;
+    if ("nb" in l) return Math.abs(lireNombre(texte) - l.nb) < 0.0051;
+    const t = norme(texte);
+    if (!t) return false;
+    if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
+    if (l.strict || (l.non || []).includes(t)) return false;
+    // petites fautes de frappe tolérées, selon la longueur du mot
+    return l.ok.some((x) => { const n = norme(x), tol = n.length < 5 || /\d/.test(n) ? 0 : n.length < 9 ? 1 : 2; return tol && Math.abs(n.length - t.length) <= tol && distance(n, t) <= tol; });
+  }
+  const juste = (q, rep) => !!rep && (typeof rep[0] === "string" ? ecritJuste(q, rep[0]) : rep[0] === q.bon);
+
+  const TOUS = Object.keys(DOMAINES);
+  // options de manche nettoyées : domaines connus, dans un ordre fixe
+  function options(o) {
+    const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
+    return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
+  }
+  // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 pendant le temps de lecture,
+  // puis baisse doucement au début et plus vite ensuite, jusqu'à 40 à la dernière seconde.
+  function points(q, rep) {
+    if (!juste(q, rep)) return 0;
+    const g = q.grace || 0, t = Math.min(1, Math.max(0, +rep[1] || 0));
+    return Math.round(100 - 60 * Math.max(0, (t - g) / (1 - g)) ** 1.3);
+  }
+
+  // empreinte courte d'une question, pour retenir celles déjà vues sans prendre de place
+  function empreinte(k) {
+    let h = 2166136261;
+    for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^ (h >>> 16)) >>> 0).toString(36);
+  }
+
+  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, lireNombre, empreinte };
+})();
+if (typeof module !== "undefined") module.exports = Regles;

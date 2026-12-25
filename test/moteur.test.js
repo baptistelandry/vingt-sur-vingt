@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert");
-const M = require("../public/moteur.js"), { FAITS } = require("../public/faits.js");
+const M = require("../questions/moteur.js"), { FAITS } = require("../questions/faits.js");
 const TOUS = Object.keys(M.DOMAINES);
 
 test("les faits sont bien formés et sans doublon", () => {

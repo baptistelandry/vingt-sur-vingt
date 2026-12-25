@@ -1,6 +1,6 @@
 // Comptes, amis et statistiques. Fonctionne avec PostgreSQL (DATABASE_URL).
 const crypto = require("node:crypto"), { promisify } = require("node:util");
-const Moteur = require("./public/moteur.js");
+const Moteur = require("./questions/moteur.js");
 const scrypt = promisify(crypto.scrypt);
 
 const SCHEMA = [

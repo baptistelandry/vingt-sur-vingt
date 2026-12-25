@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/« /g, "«\u00a0").replace(/ ([»:?;!%])/g
 const txt = (s) => esc(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (x) => `<sup>${[...x].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹⁻".indexOf(c)).map((i) => (i > 9 ? "−" : i)).join("")}</sup>`).replace(/[₀-₉]+/g, (x) => `<sub>${[...x].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).join("")}</sub>`);
 const lit = (k, d) => { try { return JSON.parse(localStorage.getItem("vsv-" + k)) ?? d; } catch { return d; } };
 const garde = (k, v) => { try { localStorage.setItem("vsv-" + k, JSON.stringify(v)); } catch {} };
-const { NIVEAUX, NB, DOMAINES, points } = Moteur;
+const { NIVEAUX, NB, DOMAINES, points } = Regles;
 const COULEURS = ["Rouge", "Bleu", "Vert", "Violet", "Ocre", "Gris"];
 const PHOTO = /^[\w-]{20}$/;
 const pastille = (av, n, ph) => `<span class="pastille c${av}" aria-hidden="true">${PHOTO.test(ph || "") ? `<img src="/photo/${ph}.jpg" alt="" width="256" height="256">` : esc([...(n || "?")][0].toUpperCase())}</span>`;
@@ -14,7 +14,9 @@ const MIN_FOULE = 5, MAX_FOULE = 100;
 const CLES = Object.keys(DOMAINES);
 
 const moi = lit("moi", { n: "", av: Math.floor(Math.random() * 6), niveau: 1, mode: 1, foule: 10, cats: CLES, libre: false, ouverte: true });
-const vues = new Set(lit("vues", []));
+// empreintes des questions déjà vues ; l'ancienne liste, en toutes lettres, est convertie une fois
+const vues = new Set(lit("vues2", null) || lit("vues", []).map((k) => Regles.empreinte(String(k))));
+garde("vues2", [...vues]); try { localStorage.removeItem("vsv-vues"); } catch {}
 // anciens records sur 150 points par question, ramenés une fois au nouveau barème sur 100
 const records = lit("records2", null) || Object.fromEntries(Object.entries(lit("records", {})).map(([k, r]) => [k, { ...r, p: Math.round((r.p * 2) / 3) }]));
 garde("records2", records);
@@ -187,9 +189,9 @@ function propre(p) {
   const x = p.presence || {}, g = x.g && typeof x.g === "object" ? x.g : null, rep = [];
   // réponses r0, r1… envoyées une par une
   for (let i = 0, r; i < NB && Array.isArray(r = x["r" + i]); i++) rep.push([typeof r[0] === "string" ? r[0].slice(0, 60) : Number.isInteger(r[0]) ? r[0] : -1, Math.min(1, Math.max(0, +r[1] || 0))]);
-  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Moteur.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
+  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
     a: rep,
-    g: g && typeof g.id === "string" && typeof g.s === "string" && Array.isArray(g.pl) ? { id: g.id, s: g.s.slice(0, 40), l: entier(g.l, 1, 10), o: Moteur.options(g.o), pl: g.pl.slice(0, MAX_FOULE).map(String) } : null };
+    g: g && typeof g.id === "string" && typeof g.s === "string" && Array.isArray(g.pl) ? { id: g.id, s: g.s.slice(0, 40), l: entier(g.l, 1, 10), o: Regles.options(g.o), pl: g.pl.slice(0, MAX_FOULE).map(String) } : null };
 }
 // une fiche inchangée garde le même objet : inutile de la revérifier
 const verifiees = new WeakMap();
@@ -253,6 +255,7 @@ function synchro() {
     if (g && g.id !== s.fait && g.pl.includes(s.ma) && (!partie || partie.phase === "fin")) return demarre(g);
   }
   publieHall();
+  if (vueActuelle === "charge") return; // les questions arrivent
   if (partie) return partie.phase === "fin" ? resultats() : majJeu();
   attente();
 }
@@ -263,7 +266,7 @@ function publieHall() {
   publieHall.dernier = JSON.stringify(o);
   entreHall().then((h) => h?.presence({ o }));
 }
-const dessine = () => (partie?.phase === "fin" ? resultats() : attente());
+const dessine = () => vueActuelle !== "charge" && (partie?.phase === "fin" ? resultats() : attente());
 function attente() {
   enJeu(false);
   const s = salle, js = joueurs(), peut = s.hote && js.length >= 2;
@@ -284,19 +287,26 @@ async function amisAInviter() {
   amisVus = Date.now();
   try { amisListe = (await api("profil", {})).amis.filter((a) => a.enLigne); montre(); } catch {}
 }
-function nouvelle(niveau, { cats, libre }) {
-  const p = Moteur.prepare(niveau, { cats, libre }, vues);
+// demande au serveur une manche sans question déjà vue
+async function nouvelle(niveau, { cats, libre }) {
+  const p = await api("manche", { niveau, opts: { cats, libre }, vues: [...vues].join(" ") });
   return { id: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), s: p.graine, l: niveau, o: { cats, libre, t: p.t } };
 }
-function lance() {
+let preparation = 0; // change quand on quitte ou qu'une autre manche commence
+async function lance() {
   const s = salle;
-  if (!s?.hote) return;
-  const js = joueurs().slice(0, s.cap);
-  if (js.length < 2) return annonce("Il faut au moins deux joueurs.");
+  if (!s?.hote || s.lance) return;
+  if (joueurs().slice(0, s.cap).length < 2) return annonce("Il faut au moins deux joueurs.");
   if (!s.cats.length) return;
-  const g = { ...nouvelle(s.niveau, s), pl: js.map((p) => p.peer) };
-  s.room.presence({ g });
-  demarre(g);
+  s.lance = true;
+  try {
+    const m = await nouvelle(s.niveau, s), js = joueurs().slice(0, s.cap);
+    if (salle !== s) return;
+    if (js.length < 2) return annonce("Il faut au moins deux joueurs.");
+    const g = { ...m, pl: js.map((p) => p.peer) };
+    s.room.presence({ g });
+    demarre(g);
+  } catch (e) { annonce(e.message); } finally { s.lance = false; }
 }
 const dialogue = $("#confirme");
 const fermeDialogue = () => { if (dialogue.open) dialogue.close(); };
@@ -310,7 +320,7 @@ function demandeMenu() {
 }
 dialogue.addEventListener("close", () => { if (partie?.pause) { partie.debut += performance.now() - partie.pause; partie.pause = 0; } });
 function quitte() {
-  jetonEntree++;
+  jetonEntree++; preparation++;
   clearInterval(horloge);
   if (partie) clearTimeout(partie.suite);
   const s = salle; salle = null; partie = null;
@@ -320,15 +330,30 @@ function quitte() {
 }
 
 /* ---------- manche ---------- */
-function demarre(g) {
+async function demarre(g) {
   if (partie) clearTimeout(partie.suite);
   if (salle) salle.fait = g.id;
+  const jeton = ++preparation, qs = await charge(g, jeton);
+  if (!qs || jeton !== preparation) return;
   const eux = salle ? g.pl.map((id) => { const p = salle.pairs.find((x) => x.peer === id); return { peer: id, n: p?.n || "Joueur", av: p?.av || 0, ph: p?.ph || "", moi: id === salle.ma }; }) : [{ peer: "moi", n: moi.n || "Vous", av: moi.av, ph: photoDe(), moi: true }];
-  partie = { id: g.id, graine: g.s, niveau: g.l, opts: g.o, qs: Moteur.manche(g.s, g.l, g.o), eux, rep: [], i: 0, phase: "pose", cache: {}, notes: new Map(), entraine: !!g.entraine };
+  partie = { id: g.id, graine: g.s, niveau: g.l, opts: g.o, qs, eux, rep: [], i: 0, phase: "pose", cache: {}, notes: new Map(), entraine: !!g.entraine };
   salle?.room.presence({ rid: g.id, ...Object.fromEntries(Array.from({ length: NB }, (_, i) => ["r" + i, null])) });
   publieHall();
   scrollTo(0, 0);
   pose();
+}
+// télécharge les vingt questions ; une coupure brève est rattrapée toute seule
+async function charge(g, jeton) {
+  vueActuelle = "charge"; enJeu(true);
+  vue.innerHTML = '<div class="cadre etroit attente" role="status"><h1>Vos questions arrivent</h1><p>Un instant.</p></div>';
+  for (let e = 0; e < 4; e++) {
+    try { const { qs } = await api("questions", { s: g.s, l: g.l, o: g.o }); if (Array.isArray(qs) && qs.length === NB) return qs; } catch {}
+    if (jeton !== preparation) return null;
+    await new Promise((ok) => setTimeout(ok, 700 * (e + 1)));
+    if (jeton !== preparation) return null;
+  }
+  quitte(); annonce("Les questions n'ont pas pu être chargées. Vérifiez votre connexion, puis réessayez.");
+  return null;
 }
 function reponses(j) {
   if (j.moi) return partie.rep;
@@ -356,9 +381,10 @@ function pose() {
   p.phase = "pose"; p.debut = performance.now();
   vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d]);
   vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${embleme(q.d)}${esc(DOMAINES[q.d])}</span><span>${p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.niveau}</span><span>Question ${p.i + 1}/${NB}</span></div>
-  ${p.entraine ? "" : '<div class="temps"><i></i></div>'}<h2 class="question">${txt(q.q)}</h2>
+  ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
+  ${q.fig ? `<div class="figure" style="max-width:${Figures.largeur(q.fig)}px">${Figures.enonce(q.fig)}</div>` : ""}
   ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>`
-    : `<div class="choix">${q.c.map((c, i) => `<button type="button" data-choix="${i}"><b>${"ABCD"[i]}</b><span>${txt(c)}</span></button>`).join("")}</div>`}
+    : `<div class="choix ${q.figs ? "dessins" : ""}">${q.c.map((c, i) => `<button type="button" data-choix="${i}"><b>${"ABCD"[i]}</b><span>${q.figs ? Figures.choix(q.figs[i], c) : txt(c)}</span></button>`).join("")}</div>`}
   <div class="suite" id="suite" role="status"></div></div></div>${p.entraine ? "" : '<div id="sc"></div>'}`;
   if (q.libre) $("#reponse").focus({ preventScroll: true });
   majJeu();
@@ -367,10 +393,10 @@ function pose() {
 }
 function tic() {
   const p = partie;
-  if (!p || p.pause || p.phase === "fin" || p.phase === "vu") return;
+  if (!p || p.pause || p.phase === "fin") return;
   const d = p.qs[p.i].duree * 1000, t = performance.now() - p.debut, reste = Math.max(0, 1 - t / d);
-  const barre = $(".temps i");
-  if (barre && p.phase === "pose") { barre.style.transform = `scaleX(${reste})`; barre.parentNode.classList.toggle("fin", reste < 0.25); }
+  montreTemps(p, reste, Math.ceil((d - t) / 1000));
+  if (p.phase === "vu") return;
   const autres = p.eux.filter((j) => !j.moi && present(j));
   // les autres ont déjà avancé (onglet endormi) : on rattrape sans les faire attendre.
   // Il en faut un tiers, pour qu'un seul joueur ne puisse pas presser toute la salle.
@@ -378,11 +404,22 @@ function tic() {
   if (p.phase === "pose" && !reste) repond($("#reponse")?.value.trim() || -1);
   if (p.phase === "attend" && (autres.every((j) => reponses(j).length > p.i) || t > d + 4000)) revele();
 }
+// Le temps restant continue de défiler après la réponse. À plusieurs, une fois la
+// réponse montrée, il laisse la place au temps avant la question suivante.
+function montreTemps(p, reste, s) {
+  const z = $(".temps");
+  if (!z) return;
+  let part = reste, texte = `${Math.max(0, s)} s`;
+  if (p.phase === "vu" && salle) { const r = Math.max(0, p.finLecture - performance.now()); part = r / p.lecture; texte = `Suite dans ${Math.ceil(r / 1000)} s`; }
+  z.firstChild.firstChild.style.transform = `scaleX(${part})`;
+  z.classList.toggle("fin", p.phase === "pose" && reste < 0.25); z.classList.toggle("fait", p.phase !== "pose");
+  if (z.lastChild.textContent !== texte) z.lastChild.textContent = texte;
+}
 function repond(c) {
   const p = partie;
   if (!p || p.phase !== "pose") return;
   const t = p.entraine ? 0 : Math.min(1, (performance.now() - p.debut) / (p.qs[p.i].duree * 1000));
-  p.rep.push([c, Math.round(t * 1000) / 1000]);
+  p.rep.push([c, Math.round(t * 1000) / 1000]); p.mis = performance.now() - p.debut;
   p.phase = "attend";
   salle?.room.presence({ ["r" + p.i]: p.rep[p.i] });
   document.querySelectorAll("[data-choix]").forEach((b) => { b.disabled = true; b.classList.toggle("pris", +b.dataset.choix === c); });
@@ -392,21 +429,23 @@ function repond(c) {
   majJeu(); tic();
 }
 function revele() {
-  const p = partie, q = p.qs[p.i], c = p.rep[p.i][0], ok = Moteur.juste(q, p.rep[p.i]);
+  const p = partie, q = p.qs[p.i], c = p.rep[p.i][0], ok = Regles.juste(q, p.rep[p.i]);
   p.phase = "vu";
-  vues.delete(q.k); vues.add(q.k); if (vues.size > 9000) vues.delete(vues.values().next().value);
-  garde("vues", [...vues]);
+  vues.delete(q.k); vues.add(q.k); if (vues.size > 12000) vues.delete(vues.values().next().value);
+  garde("vues2", [...vues]);
   $(".choix")?.classList.add("lu"); $("#ecrit")?.classList.add(ok ? "juste" : "faux");
   document.querySelectorAll("[data-choix]").forEach((b) => { const i = +b.dataset.choix; b.disabled = true; b.classList.remove("pris"); if (i === q.bon) b.classList.add("juste"); else if (i === c) b.classList.add("faux"); });
-  const e = Explique(q, typeof c === "string" ? c : undefined), pts = points(q, p.rep[p.i]);
-  const verdict = ok ? (p.entraine ? "Bonne réponse" : `Bonne réponse, +${pts} point${pts > 1 ? "s" : ""}`) : `${c === -1 ? "Pas de réponse" : "Raté"}. C'était : ${txt(q.reponse)}`;
+  const e = q.e, pts = points(q, p.rep[p.i]);
+  const verdict = ok ? (p.entraine ? "Bonne réponse" : `Bonne réponse en ${(Math.round(p.mis / 100) / 10).toLocaleString("fr-FR")} s, +${pts} point${pts > 1 ? "s" : ""}`) : `${c === -1 ? "Pas de réponse" : "Raté"}. C'était : ${txt(q.reponse)}`;
   const bouton = salle ? "" : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
   $("#suite").className = `suite vu ${ok ? "ok" : "non"} ${p.entraine ? "lecon" : ""}`;
   $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p></div>${bouton}`;
+  // réponse écrite fausse : le serveur explique aussi ce que le joueur a écrit
+  if (p.entraine && !ok && typeof c === "string") { const i = p.i; api("lecon", { s: p.graine, l: p.niveau, o: p.opts, i, rep: c }).then((x) => { if (partie === p && p.i === i && p.phase === "vu") $("#suite .colonnes").outerHTML = lecon(q, x, c); }).catch(() => {}); }
   bip(...(ok ? [523, 784] : [220, 165]));
   majJeu();
   // à plusieurs, tout le monde a le même temps pour lire l'explication
-  if (salle) p.suite = setTimeout(avance, Math.min(9000, 3500 + e.court.length * 40)); else $("#suivante").focus({ preventScroll: true });
+  if (salle) { p.lecture = Math.min(11000, 3500 + e.court.length * 40); p.finLecture = performance.now() + p.lecture; p.suite = setTimeout(avance, p.lecture); tic(); } else $("#suivante").focus({ preventScroll: true });
   const bas = $("#suite").getBoundingClientRect();
   if (bas.bottom > innerHeight) scrollBy({ top: Math.min(bas.bottom - innerHeight + 16, bas.top - 70), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
@@ -427,7 +466,7 @@ function majJeu() {
   if (!z || p.phase === "fin") return;
   const vu = p.phase === "vu", n = p.i + (vu ? 1 : 0);
   const html = p.eux.length > 4 ? classement(p, n, vu) : scene("", p.eux.map((j) => {
-    const r = reponses(j)[p.i], ok = Moteur.juste(p.qs[p.i], r);
+    const r = reponses(j)[p.i], ok = Regles.juste(p.qs[p.i], r);
     return { ...j, score: total(j, n), parti: !present(j), humeur: vu ? (ok ? "gagne" : "perd") : "", note: !present(j) ? "Déconnecté" : vu ? (ok ? "Juste" : "Raté") : r ? "A répondu" : "Réfléchit" };
   }), true);
   if (z.dataset.h !== html) { z.dataset.h = html; z.innerHTML = html; }
@@ -471,11 +510,17 @@ function resultats() {
   const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20 justes`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
     `<div class="cadre salle">${s?.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}</section>${mosaique(s.cats)}` : ""}<section class="actions"><div class="rang">${actions}<button class="bouton clair" id="quitter">Menu principal</button></div>
     ${s && !foule ? `<p>Manches gagnées : ${joueurs().map((j) => `${esc(j.n)} ${j.w}`).join(", ")}</p>` : ""}</section>
-    <section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Moteur.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span><strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(Explique(q).court)}</p></div></li>`; }).join("")}</ol></section></div>`;
+    <section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Regles.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span>${q.figs ? `<div class="mini">${q.fig ? `<div>${Figures.enonce(q.fig)}</div>` : ""}<div>${Figures.choix(q.figs[q.bon], q.reponse)}</div></div>` : ""}<strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(q.e.court)}</p></div></li>`; }).join("")}</ol></section></div>`;
   if (resultats.h !== p.id + html || !$(".recap")) { resultats.h = p.id + html; vue.innerHTML = html; }
   if (s?.hote) majCats(s.cats);
 }
-const solo = (n, o = moi, entraine = false) => { moi.niveau = n; garde("moi", moi); demarre({ ...nouvelle(n, o), entraine }); };
+async function solo(n, o = moi, entraine = false) {
+  moi.niveau = n; garde("moi", moi);
+  if (solo.occupe) return;
+  solo.occupe = true; const jeton = preparation;
+  try { const g = await nouvelle(n, { cats: [...o.cats], libre: o.libre }); if (jeton === preparation && !salle) demarre({ ...g, entraine }); }
+  catch (e) { annonce(e.message); } finally { solo.occupe = false; }
+}
 
 /* ---------- photo de profil ---------- */
 const camera = $("#camera"), video = $("#video"), apercu = $("#apercu");
@@ -589,7 +634,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- démarrage ---------- */
 moi.n = nomPropre(moi.n); moi.av = entier(moi.av, 0, 5); moi.niveau = entier(moi.niveau, 1, 10); moi.mode = entier(moi.mode, 0, 5); moi.foule = entier(moi.foule, MIN_FOULE, MAX_FOULE);
-moi.cats = Moteur.options(moi).cats; moi.libre = moi.libre === true; moi.ouverte = moi.ouverte !== false;
+moi.cats = Regles.options(moi).cats; moi.libre = moi.libre === true; moi.ouverte = moi.ouverte !== false;
 majSon();
 // lien d'invitation : adresse du site suivie de #CODE
 function suisLien() {
