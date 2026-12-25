@@ -156,7 +156,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
     async minibac() {
       const MOTS = require("../banque/minibac/mots.json"), R = require("../public/minibac-regles.js");
       const a = await ouvre("Awa"), b = await ouvre("Léo", 360, 780), c = await ouvre("Inès"), ps = [a, b, c];
-      const mots = (l, k) => R.MODES.classique.map(([c]) => (MOTS[c] ? MOTS[c].filter((m) => /^[a-zà-ÿ]+$/.test(m) && R.bonneLettre(c, m, l))[k] : c === "marque" ? l + "arque" + "xyz"[k] : l + ["ean Dupont", "ara Morel"][k]));
+      const mots = (l, k) => R.COLONNES.map(([c]) => (MOTS[c] ? MOTS[c].filter((m) => /^[a-zà-ÿ]+$/.test(m) && R.bonneLettre(c, m, l))[k] : c === "marque" ? l + "arque" + "xyz"[k] : l + ["ean Dupont", "ara Morel"][k]));
       for (const p of ps) await p.click("#ongletBac"); await large(b, "accueil mini-bac"); await photo(a, "bac-accueil", true); await photo(b, "bac-accueil-mobile", true);
       await a.click('[data-ouverte="true"]'); await a.click('[data-lettres="3"]'); await a.click("#bacCreer"); const code = await a.textContent(".code"); assert.match(code, /^[A-Z]{5}$/);
       await b.click(`[data-code="${code}"]`); await c.click("#ongletQuiz"); await c.fill("#code", code); await c.click("#rejoindre button"); await a.waitForSelector("text=3 joueurs sur 10"); await b.waitForSelector("text=L'hôte règle la partie");
@@ -178,7 +178,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
         for (const p of ps) await p.click("#bacPret");
       }
       await a.waitForSelector("text=Vous gagnez la partie"); await b.waitForSelector("text=Awa gagne la partie"); assert.equal(await b.locator(".feuille").count(), 3); assert.equal(await a.locator(".feuille tbody tr").count(), 9); await large(b, "feuilles"); await photo(a, "bac-fin", true); await photo(b, "bac-fin-mobile", true);
-      await a.click("#bacEncore"); await b.waitForSelector("text=L'hôte règle la partie"); await a.click('[data-bac-mode="niche"]'); await b.waitForSelector("text=Catégories de niche"); await photo(a, "niche-salle", true); await a.click("#bacLancer"); await b.waitForSelector("#bacForm"); assert.match(await b.textContent("#bacForm"), /Fromage ou vin.*Langue ou monnaie/); await large(b, "niche"); await photo(b, "niche-mobile", true); await a.waitForSelector("#bacForm"); await photo(a, "niche");
+      await a.click("#bacEncore"); await b.waitForSelector("text=L'hôte règle la partie"); await a.click("#bacLancer"); await b.waitForSelector("#bacForm"); assert.equal(await a.locator("[data-bac-mode]").count(), 0);
       // page rechargée : on quitte puis on revient avec le code ; le menu demande confirmation
       await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#bacCreer"); await c.context().setOffline(true); await c.waitForTimeout(300); await c.context().setOffline(false);
       await a.click("#logo"); await a.click("#partir"); await a.click("#ongletQuiz"); await a.waitForSelector("#jouer");

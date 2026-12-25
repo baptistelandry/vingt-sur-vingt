@@ -179,7 +179,7 @@ function montreOuvertes() {
   const ul = $("#ouvertes");
   if (!ul || !hall) return;
   const t = hall.peers().map((p) => p.presence?.o).filter((o) => o && /^[A-Z]{4,5}$/.test(o.c) && o.k > 0 && o.k < o.m && (vueActuelle !== "bac" || o.c.length === 5));
-  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? (o.x === 1 ? "mini-bac de niche" : "mini-bac") : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
+  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? "mini-bac" : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
 }
 async function ecouteHall() {
   if (await entreHall()) return montreOuvertes();

@@ -1,8 +1,7 @@
 // Règles du mini-bac communes au navigateur et au serveur.
 const ReglesBac = (() => {
   const { norme, distance } = typeof module !== "undefined" ? require("./regles.js") : Regles;
-  const MODES = { classique: [["prenom", "Prénom"], ["lieu", "Pays ou ville"], ["fruit", "Fruit ou légume"], ["metier", "Métier"], ["sport", "Sport"], ["celebrite", "Célébrité"], ["marque", "Marque"], ["anatomie", "Anatomie"]],
-    niche: [["fromage", "Fromage ou vin"], ["instrument", "Instrument de musique"], ["legende", "Dieu ou créature légendaire"], ["plante", "Arbre ou fleur"], ["oiseau", "Oiseau ou poisson"], ["maladie", "Maladie ou phobie"], ["danse", "Danse ou style de musique"], ["langue", "Langue ou monnaie"]] };
+  const COLONNES = [["prenom", "Prénom"], ["lieu", "Pays ou ville"], ["fruit", "Fruit ou légume"], ["metier", "Métier"], ["sport", "Sport"], ["celebrite", "Célébrité"], ["marque", "Marque"], ["anatomie", "Anatomie"]];
   const MAX = 10, LETTRES = [3, 5, 8, 10], TEMPS = [120, 180, 300];
   const brut = (v) => norme("x " + v).slice(2); // avec l'article : « La Rochelle »
   // la réponse commence-t-elle par la bonne lettre ? L'article compte seulement pour les noms propres,
@@ -38,6 +37,6 @@ const ReglesBac = (() => {
     const x = norme(a).split(" "), y = norme(b).split(" "), [p, g] = x.length < y.length ? [x, y] : [y, x];
     return ressemble(u, v) || p.every((m) => g.some((n) => ressemble(m, n)));
   }
-  return { MODES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme };
+  return { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme };
 })();
 if (typeof module !== "undefined") module.exports = ReglesBac;
