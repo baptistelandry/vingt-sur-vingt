@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/« /g, "«\u00a0").replace(/ ([»:?;!%])/g
 const txt = (s) => esc(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (x) => `<sup>${[...x].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹⁻".indexOf(c)).map((i) => (i > 9 ? "−" : i)).join("")}</sup>`).replace(/[₀-₉]+/g, (x) => `<sub>${[...x].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).join("")}</sub>`);
 const lit = (k, d) => { try { return JSON.parse(localStorage.getItem("vsv-" + k)) ?? d; } catch { return d; } };
 const garde = (k, v) => { try { localStorage.setItem("vsv-" + k, JSON.stringify(v)); } catch {} };
-const { NIVEAUX, NB, DOMAINES, points, LIGUES, CADRES } = Regles;
+const { ENIGMES, taille, NIVEAUX, NB, DOMAINES, points, LIGUES, CADRES } = Regles;
 const COULEURS = ["Rouge", "Bleu", "Vert", "Violet", "Ocre", "Gris"];
 const PHOTO = /^[\w-]{20}$/;
 const pastille = (av, n, ph, cd) => `<span class="pastille c${av}${cd > 0 ? ` k${+cd | 0}` : ""}" aria-hidden="true">${PHOTO.test(ph || "") ? `<img src="/photo/${ph}.jpg" alt="" width="256" height="256">` : esc([...(n || "?")][0].toUpperCase())}</span>`;
@@ -70,35 +70,40 @@ const nomPropre = (s) => String(s ?? "").replace(/[\p{C}]/gu, "").trim().slice(0
 let vueActuelle = "";
 const identite = () => `${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}`;
 const rejoindre = `<section><h2>Rejoindre avec un code</h2><form id="rejoindre" class="rang"><input id="code" maxlength="5" placeholder="ABCD" aria-label="Code de la partie" autocomplete="off" autocapitalize="characters"><button class="bouton">Rejoindre</button></form></section>`;
+const niveauxEnigme = (n) => `<fieldset class="enigmes"><legend>Niveau</legend>${[1, 2, 3].map((i) => `<button type="button" data-enigme="${i}" aria-pressed="${i === n}"><b>${i}</b><span><strong>${ENIGMES[i][0]}</strong><span>${ENIGMES[i][3]}</span><small>${ENIGMES[i][1]} énigmes, ${ENIGMES[i][2]} chacune</small></span></button>`).join("")}</fieldset>`;
+const REGLES_ENIGME = '<ul class="liste reglesEnigme"><li><span>Réponse juste, tout de suite</span><b>100 points</b></li><li><span>Indice demandé</span><b>environ 25 points de moins</b></li><li><span>Mauvaise réponse : vous pouvez réessayer</span><b>environ 10 points de moins</b></li></ul>';
+const nomNiveau = (p) => (p.opts?.enigme ? ENIGMES[p.opts.enigme][0] : NIVEAUX[p.niveau - 1]);
 function accueil(erreur = "") {
   enJeu(false); vueActuelle = "accueil"; document.body.style.removeProperty("--fondJeu");
-  vue.innerHTML = `<div class="cadre haut">${Minibac.onglets(false)}<h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
-  <section class="jour" id="jour" aria-label="Aujourd'hui" ${etat.comptes ? "" : "hidden"}></section>
+  const en = moi.jeu === "enigmes"; if (en && !moi.mode) moi.mode = 1;
+  vue.innerHTML = `<div class="cadre haut">${Minibac.onglets(en ? "enigmes" : "quiz")}${en ? '<h1>Énigmes</h1><p class="sousTitre">Trois niveaux très différents. Seul ou à plusieurs, avec un indice si vous êtes bloqué.</p>' : `<h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
+  <section class="jour" id="jour" aria-label="Aujourd'hui" ${etat.comptes ? "" : "hidden"}></section>`}
   <div class="prepare"><section class="panneau">
     ${identite()}
-    ${segments("Mode de jeu", "mode", MODES, moi.mode, "grille")}
+    ${segments("Mode de jeu", "mode", en ? MODES.slice(1) : MODES, moi.mode, "grille")}
     <p class="petit" id="aideMode"></p>
     <div class="champ" id="zoneFoule"><label for="foule">Nombre de joueurs, de ${MIN_FOULE} à ${MAX_FOULE}</label><div class="foule"><input type="range" id="foule" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}"><input type="number" id="fouleNb" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}" inputmode="numeric" aria-label="Nombre de joueurs"></div></div>
-    ${typeReponse(moi.libre)}<div id="zoneAcces">${visibilite(moi.ouverte)}</div>
-    ${escalier(moi.niveau)}
+    ${en ? "" : typeReponse(moi.libre)}<div id="zoneAcces">${visibilite(moi.ouverte)}</div>
+    ${en ? "" : escalier(moi.niveau)}
     <button class="bouton fort" id="jouer" type="button"></button><p class="petit" id="record"></p><p class="erreur" id="erreur" role="alert">${esc(erreur)}</p>
-  </section>${mosaique(moi.cats)}</div></div>
+  </section>${en ? `<div>${niveauxEnigme(moi.enigme)}${REGLES_ENIGME}</div>` : mosaique(moi.cats)}</div></div>
   <div class="cadre trois">
     ${rejoindre}
     <section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section>
     <section><h2>Vos amis</h2><div id="amisAccueil"></div></section>
   </div>`;
-  majAccueil(); ecouteHall(); amisAccueil(); blocJour();
+  majAccueil(); ecouteHall(); amisAccueil(); if (!en) blocJour();
 }
 function majAccueil() {
   appuie("mode", moi.mode); appuie("libre", moi.libre); appuie("ouverte", moi.ouverte);
   $("#zoneAcces").hidden = moi.mode < 2; $("#zoneFoule").hidden = moi.mode !== 5;
+  const en = moi.jeu === "enigmes"; appuie("enigme", moi.enigme);
   $("#aideMode").textContent = moi.mode ? "" : "Sans chronomètre et sans points. Après chaque question, on vous explique la bonne réponse et pourquoi les autres sont fausses.";
   majNiveau(moi.niveau); majCats(moi.cats);
-  const r = records[moi.niveau];
-  $("#record").textContent = moi.mode !== 1 ? "" : r ? `Votre record à ce niveau : ${r.p} points, ${r.b}/20.` : "Pas encore de record à ce niveau.";
-  $("#jouer").textContent = !moi.cats.length ? "Choisissez une catégorie" : !moi.mode ? "Commencer l'entraînement" : moi.mode === 1 ? "Jouer en solo" : `Créer une partie ${moi.ouverte ? "ouverte" : "fermée"}${moi.mode === 5 ? ` à ${moi.foule}` : ""}`;
-  $("#jouer").disabled = !moi.cats.length;
+  const r = records[en ? "e" + moi.enigme : moi.niveau];
+  $("#record").textContent = moi.mode !== 1 ? "" : r ? `Votre record à ce niveau : ${r.p} points, ${r.b}/${en ? ENIGMES[moi.enigme][1] : NB}.` : "Pas encore de record à ce niveau.";
+  $("#jouer").textContent = !en && !moi.cats.length ? "Choisissez une catégorie" : !moi.mode ? "Commencer l'entraînement" : moi.mode === 1 ? "Jouer en solo" : `Créer une partie ${moi.ouverte ? "ouverte" : "fermée"}${moi.mode === 5 ? ` à ${moi.foule}` : ""}`;
+  $("#jouer").disabled = !en && !moi.cats.length;
   garde("moi", moi);
 }
 function majNiveau(n) {
@@ -179,7 +184,7 @@ function montreOuvertes() {
   const ul = $("#ouvertes");
   if (!ul || !hall) return;
   const t = hall.peers().map((p) => p.presence?.o).filter((o) => o && /^[A-Z]{4,5}$/.test(o.c) && o.k > 0 && o.k < o.m && (vueActuelle !== "bac" || o.c.length === 5));
-  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? "mini-bac" : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
+  ul.innerHTML = t.slice(0, 6).map((o) => `<li><span><b>${esc(nomPropre(o.n))}</b>, ${o.c.length === 5 ? "mini-bac" : ENIGMES[+o.e] ? `énigmes, ${ENIGMES[+o.e][0].toLowerCase()}` : `niveau ${+o.l | 0}`}<small>${o.c.length === 5 ? `${+o.l | 0} lettres` : o.r ? "Réponses écrites" : "Choix multiples"}, ${+o.k | 0}/${+o.m | 0} joueurs</small></span><button class="bouton" data-code="${o.c}" type="button">Entrer</button></li>`).join("") || "<li>Aucune partie en attente. Créez la vôtre en accès ouvert.</li>";
 }
 async function ecouteHall() {
   if (await entreHall()) return montreOuvertes();
@@ -195,7 +200,7 @@ function propre(p) {
   const x = p.presence || {}, g = x.g && typeof x.g === "object" ? x.g : null, rep = [];
   // réponses r0, r1… envoyées une par une
   for (let i = 0, r; i < NB && Array.isArray(r = x["r" + i]); i++) rep.push([typeof r[0] === "string" ? r[0].slice(0, 60) : Number.isInteger(r[0]) ? r[0] : -1, Math.min(1, Math.max(0, +r[1] || 0))]);
-  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", cd: entier(x.cd, 0, CADRES.length - 1), pr: entier(x.pr, 0, NB), pa: entier(x.pa, 0, NB), hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
+  return { peer: String(p.peer), moi: !!p.sameTab, n: nomPropre(x.n), av: entier(x.av, 0, 5), ph: typeof x.ph === "string" && PHOTO.test(x.ph) ? x.ph : "", cd: entier(x.cd, 0, CADRES.length - 1), pr: entier(x.pr, 0, NB), pa: entier(x.pa, 0, NB), hote: x.h === true, cap: entier(x.cap, 2, MAX_FOULE), niveau: entier(x.l, 1, 10), cats: Regles.options({ cats: x.c }).cats, libre: x.m === true, enigme: entier(x.en, 0, 3), ouverte: x.v === true, w: entier(x.w, 0, 999), rid: x.rid,
     a: rep,
     g: g && typeof g.id === "string" && typeof g.s === "string" && Array.isArray(g.pl) ? { id: g.id, s: g.s.slice(0, 40), l: entier(g.l, 1, 10), o: Regles.options(g.o), pl: g.pl.slice(0, MAX_FOULE).map(String) } : null };
 }
@@ -223,13 +228,13 @@ async function entre(code, creer) {
   }
   if (jeton !== jetonEntree) return room.leave();
   annonce("");
-  const s = (salle = { room, code, hote: creer, pairs: [], cap: moi.mode === 5 ? moi.foule : Math.max(2, moi.mode), niveau: moi.niveau, cats: moi.cats, libre: moi.libre, ouverte: moi.ouverte, w: 0, vu: creer, admis: creer });
+  const s = (salle = { room, code, hote: creer, pairs: [], cap: moi.mode === 5 ? moi.foule : Math.max(2, moi.mode), niveau: moi.niveau, cats: moi.cats, libre: moi.libre, enigme: moi.jeu === "enigmes" ? moi.enigme : 0, ouverte: moi.ouverte, w: 0, vu: creer, admis: creer });
   if (creer) room.presence({ n: moi.n, av: moi.av, ph: photoDe(), cd: cadreDe(), h: true, ...reglagesDe(s), w: 0 });
   room.onPeers((peers) => { if (salle === s) { s.pairs = peers.map(verifie); synchro(); } });
   if (!creer) setTimeout(() => { if (salle === s && !s.admis) { quitte(); accueilErreur(`Aucune partie avec le code ${code}.`); } }, 6000);
   attente();
 }
-const reglagesDe = (s) => ({ cap: s.cap, l: s.niveau, c: s.cats, m: s.libre, v: s.ouverte });
+const reglagesDe = (s) => ({ cap: s.cap, l: s.niveau, c: s.cats, m: s.libre, en: s.enigme, v: s.ouverte });
 const accueilErreur = (t) => { if ($("#erreur")) $("#erreur").textContent = t; if (t) annonce(t); };
 const joueurs = () => salle.pairs.filter((p) => p.n).sort((a, b) => b.hote - a.hote || (a.peer < b.peer ? -1 : 1));
 
@@ -256,7 +261,7 @@ function synchro() {
     }, 2500);
   }
   if (!s.hote && hotes[0]) {
-    for (const k of ["niveau", "cats", "libre", "ouverte"]) s[k] = hotes[0][k];
+    for (const k of ["niveau", "cats", "libre", "enigme", "ouverte"]) s[k] = hotes[0][k];
     const g = hotes[0].g;
     s.enCours = !!g && !g.pl.includes(s.ma);
     if (g && g.id !== s.fait && g.pl.includes(s.ma) && (!partie || partie.phase === "fin")) return demarre(g);
@@ -268,7 +273,7 @@ function synchro() {
 }
 function publieHall() {
   const s = salle;
-  const o = bac.ouverte() || (s?.hote && s.ouverte && !(partie && partie.phase !== "fin") ? { c: s.code, n: moi.n, l: s.niveau, r: s.libre, k: joueurs().length || 1, m: s.cap } : null);
+  const o = bac.ouverte() || (s?.hote && s.ouverte && !(partie && partie.phase !== "fin") ? { c: s.code, n: moi.n, l: s.niveau, r: s.libre, e: s.enigme, k: joueurs().length || 1, m: s.cap } : null);
   if (JSON.stringify(o) === publieHall.dernier) return;
   publieHall.dernier = JSON.stringify(o);
   entreHall().then((h) => h?.presence({ o }));
@@ -280,8 +285,8 @@ function attente() {
   const foule = s.cap > 4, ps = foule ? [] : Array.from({ length: Math.max(s.cap, js.length) }, (_, i) => js[i] ? { ...js[i], score: js[i].w, note: js[i].hote ? "Hôte" : "Prêt" } : { vide: true, n: "Place libre", score: "–" });
   vueActuelle = "attente"; document.body.style.removeProperty("--fondJeu");
   const html = scene(`<p>${s.ouverte ? "Partie ouverte" : "Partie fermée"}, code</p><div class="code">${esc(s.code)}</div><p>${s.admis ? (s.ouverte ? "Tout le monde peut entrer depuis l'accueil, ou avec ce code." : "Seules les personnes qui ont ce code ou le lien peuvent entrer.") : "Recherche de la partie…"}</p>`, ps) + (foule ? `<div class="cadre foules"><h2>${js.length} joueur${js.length > 1 ? "s" : ""} sur ${s.cap}</h2><ul class="jetons">${js.map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph, j.cd)}<span>${esc(j.n)}${j.hote ? "<small>Hôte</small>" : ""}</span></li>`).join("")}</ul></div>` : "") +
-    `<div class="cadre salle">${s.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}${visibilite(s.ouverte)}</section>${mosaique(s.cats)}` : `<section><h2>Niveau ${s.niveau}, ${NIVEAUX[s.niveau - 1].toLowerCase()}</h2><p>${s.libre ? "Vous écrirez vos réponses." : "Quatre choix par question."} Catégories : ${esc(nomCats(s.cats))}.</p></section>`}
-    <section class="actions">${s.hote ? `<button class="bouton fort" id="lancer" ${peut && s.cats.length ? "" : "disabled"}>${!s.cats.length ? "Choisissez une catégorie" : peut ? `Lancer la manche à ${js.length}` : "En attente d'un adversaire"}</button>` : `<p><b>${s.enCours ? "Une manche est en cours. Vous jouerez la prochaine." : "L'hôte règle la partie et lance la manche."}</b></p>`}
+    `<div class="cadre salle">${s.hote && s.enigme ? `<section>${niveauxEnigme(s.enigme)}${visibilite(s.ouverte)}</section><section>${REGLES_ENIGME}</section>` : s.enigme ? `<section><h2>Énigmes, niveau ${s.enigme} : ${ENIGMES[s.enigme][0].toLowerCase()}</h2><p>${ENIGMES[s.enigme][3]}</p></section><section>${REGLES_ENIGME}</section>` : s.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}${visibilite(s.ouverte)}</section>${mosaique(s.cats)}` : `<section><h2>Niveau ${s.niveau}, ${NIVEAUX[s.niveau - 1].toLowerCase()}</h2><p>${s.libre ? "Vous écrirez vos réponses." : "Quatre choix par question."} Catégories : ${esc(nomCats(s.cats))}.</p></section>`}
+    <section class="actions">${s.hote ? `<button class="bouton fort" id="lancer" ${peut && (s.enigme || s.cats.length) ? "" : "disabled"}>${!s.enigme && !s.cats.length ? "Choisissez une catégorie" : peut ? `Lancer la manche à ${js.length}` : "En attente d'un adversaire"}</button>` : `<p><b>${s.enCours ? "Une manche est en cours. Vous jouerez la prochaine." : "L'hôte règle la partie et lance la manche."}</b></p>`}
     <div class="rang"><button class="bouton clair" id="copierLien">Copier le lien d'invitation</button><button class="bouton clair" id="copier">Copier le code</button><button class="bouton clair" id="quitter">Menu principal</button></div><div id="inviter"></div></section></div>`;
   if (attente.h !== html || !$("#quitter")) { const f = document.activeElement?.dataset, sel = f && Object.entries(f)[0]; attente.h = html; vue.innerHTML = html; if (sel) $(`[data-${sel[0]}="${sel[1]}"]`)?.focus({ preventScroll: true }); majCats(s.cats); amisAInviter(); }
 }
@@ -295,16 +300,16 @@ async function amisAInviter() {
   try { amisListe = (await api("profil", {})).amis.filter((a) => a.enLigne); montre(); } catch {}
 }
 // demande au serveur une manche sans question déjà vue
-async function nouvelle(niveau, { cats, libre }) {
-  const p = await api("manche", { niveau, opts: { cats, libre }, vues: [...vues].join(" ") });
-  return { id: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), s: p.graine, l: niveau, o: { cats, libre, t: p.t } };
+async function nouvelle(niveau, { cats, libre, enigme = 0 }) {
+  const p = await api("manche", { niveau, opts: { cats, libre, enigme }, vues: [...vues].join(" ") });
+  return { id: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), s: p.graine, l: niveau, o: { cats, libre, enigme, t: p.t } };
 }
 let preparation = 0; // change quand on quitte ou qu'une autre manche commence
 async function lance() {
   const s = salle;
   if (!s?.hote || s.lance) return;
   if (joueurs().slice(0, s.cap).length < 2) return annonce("Il faut au moins deux joueurs.");
-  if (!s.cats.length) return;
+  if (!s.cats.length && !s.enigme) return;
   s.lance = true;
   try {
     const m = await nouvelle(s.niveau, s), js = joueurs().slice(0, s.cap);
@@ -320,6 +325,7 @@ const fermeDialogue = () => { if (dialogue.open) dialogue.close(); };
 // bouton visible seulement pendant une manche
 const enJeu = (oui) => ($("#menu").hidden = !oui);
 function demandeMenu() {
+  if (fleches.actif()) return fleches.accueil();
   if (bac.enCours()) { $("#confirmeTexte").textContent = "Vous quitterez la partie. Les autres joueurs continueront sans vous."; return dialogue.showModal(); }
   if (!partie || partie.phase === "fin") return quitte();
   $("#confirmeTexte").textContent = partie.defi ? "Votre défi est gardé et vous pourrez le reprendre aujourd'hui. Le temps de la question en cours continue de passer." : salle ? "Vous quitterez la partie. Les autres joueurs continueront sans vous." : "Votre manche en cours sera perdue.";
@@ -355,7 +361,7 @@ async function charge(g, jeton) {
   vueActuelle = "charge"; enJeu(true);
   vue.innerHTML = '<div class="cadre etroit attente" role="status"><h1>Vos questions arrivent</h1><p>Un instant.</p></div>';
   for (let e = 0; e < 4; e++) {
-    try { const { qs } = await api("questions", { s: g.s, l: g.l, o: g.o }); if (Array.isArray(qs) && qs.length === NB) return qs; } catch {}
+    try { const { qs } = await api("questions", { s: g.s, l: g.l, o: g.o }); if (Array.isArray(qs) && qs.length === taille(g.o)) return qs; } catch {}
     if (jeton !== preparation) return null;
     await new Promise((ok) => setTimeout(ok, 700 * (e + 1)));
     if (jeton !== preparation) return null;
@@ -386,17 +392,18 @@ function aDit(j, i) {
   return typeof r === "string" && r.trim() ? r : r >= 0 && q.c[r] !== undefined ? (q.figs ? `Dessin ${"ABCD"[r]}` : q.c[r]) : "Pas de réponse";
 }
 const total = (j, n) => { let t = 0; for (let i = 0; i < n; i++) t += gain(j, i); return t; };
-const bonnes = (j) => { let t = 0; for (let i = 0; i < NB; i++) t += gain(j, i) > 0; return t; };
+const bonnes = (j) => { let t = 0; for (let i = 0; i < taille(partie.opts); i++) t += gain(j, i) > 0; return t; };
 
 function pose() {
   const p = partie, q = p.qs[p.i];
   enJeu(true);
   p.phase = "pose"; p.debut = performance.now() - (p.avance || 0);
-  vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d]);
-  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${embleme(q.d)}${esc(DOMAINES[q.d])}</span><span>${p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${NB}</span></div>
-  ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
+  p.malus = 0; p.indice = false;
+  vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d] || "#5b4a78");
+  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${q.d === "enigme" ? "" : embleme(q.d)}${esc(DOMAINES[q.d] || "Énigme")}</span><span>${p.opts.enigme ? `Niveau ${p.opts.enigme}, ${nomNiveau(p).toLowerCase()}` : p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme ? "" : p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${taille(p.opts)}</span></div>
+  ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.q.length > 190 ? "longue" : ""} ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
   ${q.fig ? `<div class="figure" style="max-width:${Figures.largeur(q.fig)}px">${Figures.enonce(q.fig)}</div>` : ""}
-  ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>`
+  ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>${q.indice ? '<div class="aideEnigme"><button class="lien" id="indice" type="button">Voir un indice</button><p id="essai" role="status"></p></div>' : ""}`
     : `<div class="choix ${q.figs ? "dessins" : ""}">${q.c.map((c, i) => `<button type="button" data-choix="${i}"><b>${"ABCD"[i]}</b><span>${q.figs ? Figures.choix(q.figs[i], c) : txt(c)}</span></button>`).join("")}</div>`}
   <div class="suite" id="suite" role="status"></div></div></div>${p.entraine ? "" : '<div id="sc"></div>'}`;
   if (q.libre) $("#reponse").focus({ preventScroll: true });
@@ -459,15 +466,26 @@ function montreTemps(p, reste, s) {
   z.classList.toggle("fin", p.phase === "pose" && reste < 0.25); z.classList.toggle("fait", p.phase !== "pose");
   if (z.lastChild.textContent !== texte) z.lastChild.textContent = texte;
 }
+// énigmes : une mauvaise réponse n'arrête pas la recherche, elle coûte seulement des points
+function essaie(v) {
+  const p = partie, q = p?.qs[p.i];
+  if (!q?.indice || p.phase !== "pose" || Regles.juste(q, [v, 0])) return repond(v);
+  p.malus += 0.08; $("#essai").textContent = `« ${v} » n'est pas la bonne réponse. Cherchez encore.`; $("#reponse").select(); bip(220);
+}
+function indice() {
+  const p = partie, q = p?.qs[p.i];
+  if (!q?.indice || p.phase !== "pose" || p.indice) return;
+  p.indice = true; p.malus += 0.22; $("#indice").outerHTML = `<p class="indice"><b>Indice.</b> ${txt(q.indice)}</p>`; $("#reponse").focus({ preventScroll: true });
+}
 function repond(c) {
   const p = partie;
   if (!p || p.phase !== "pose") return;
-  const t = p.entraine ? 0 : Math.min(1, (performance.now() - p.debut) / (p.qs[p.i].duree * 1000));
+  const t = p.entraine ? 0 : Math.min(1, (performance.now() - p.debut) / (p.qs[p.i].duree * 1000) + p.malus);
   p.rep.push([c, Math.round(t * 1000) / 1000]); p.mis = performance.now() - p.debut;
   p.phase = "attend";
   salle?.room.presence({ ["r" + p.i]: p.rep[p.i] });
   document.querySelectorAll("[data-choix]").forEach((b) => { b.disabled = true; b.classList.toggle("pris", +b.dataset.choix === c); });
-  if ($("#reponse")) { for (const x of ["#reponse", "#valider", "#passer"]) $(x).disabled = true; }
+  if ($("#reponse")) { for (const x of ["#reponse", "#valider", "#passer"]) $(x).disabled = true; $("#indice")?.remove(); if ($("#essai")) $("#essai").textContent = ""; }
   if (salle) $("#suite").textContent = "Réponse enregistrée. On attend les autres.";
   if (p.entraine) return revele();
   if (p.defi) return corrige(p, c);
@@ -482,7 +500,7 @@ function revele() {
   document.querySelectorAll("[data-choix]").forEach((b) => { const i = +b.dataset.choix; b.disabled = true; b.classList.remove("pris"); if (i === q.bon) b.classList.add("juste"); else if (i === c) b.classList.add("faux"); });
   const e = q.e, pts = points(q, p.rep[p.i]);
   const verdict = ok ? (p.entraine ? "Bonne réponse" : `Bonne réponse en ${(Math.round(p.mis / 100) / 10).toLocaleString("fr-FR")} s, +${pts} point${pts > 1 ? "s" : ""}`) : `${c === -1 ? "Pas de réponse" : "Raté"}. C'était : ${txt(q.reponse)}`;
-  const bouton = salle ? '<div class="rang"><button class="bouton clair" id="pause" type="button">Pause</button><button class="bouton fort" id="pret" type="button">Suivant</button></div>' : `<button class="bouton fort" id="suivante">${p.i + 1 < NB ? "Question suivante" : "Voir le résultat"}</button>`;
+  const bouton = salle ? '<div class="rang"><button class="bouton clair" id="pause" type="button">Pause</button><button class="bouton fort" id="pret" type="button">Suivant</button></div>' : `<button class="bouton fort" id="suivante">${p.i + 1 < taille(p.opts) ? "Question suivante" : "Voir le résultat"}</button>`;
   $("#suite").className = `suite vu ${ok ? "ok" : "non"} ${p.entraine ? "lecon" : ""}`;
   $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p>${salle ? '<p class="petit" id="quiPause"></p>' : ""}</div>${bouton}`;
   // réponse écrite fausse : le serveur explique aussi ce que le joueur a écrit
@@ -505,7 +523,7 @@ function avance() {
   if (!p || p.phase !== "vu") return;
   clearTimeout(p.suite);
   if (p.defi) return suiteDefi(p);
-  if (++p.i >= NB) { p.i = NB - 1; return fin(); }
+  if (++p.i >= taille(p.opts)) { p.i = taille(p.opts) - 1; return fin(); }
   pose();
 }
 function majJeu() {
@@ -533,41 +551,42 @@ function fin() {
   const p = partie;
   p.phase = "fin"; clearInterval(horloge); fermeDialogue(); enJeu(false);
   if (p.entraine || p.defi) { document.body.style.removeProperty("--fondJeu"); vueActuelle = "fin"; scrollTo(0, 0); return resultats(); }
-  const score = total(p.eux.find((j) => j.moi), NB), b = bonnes(p.eux.find((j) => j.moi));
-  p.record = score > (records[p.niveau]?.p || 0);
-  if (p.record) { records[p.niveau] = { p: score, b }; garde("records2", records); }
+  const cle = p.opts.enigme ? "e" + p.opts.enigme : p.niveau, score = total(p.eux.find((j) => j.moi), taille(p.opts)), b = bonnes(p.eux.find((j) => j.moi));
+  p.record = score > (records[cle]?.p || 0);
+  if (p.record) { records[cle] = { p: score, b }; garde("records2", records); }
   if (salle) {
-    const s = salle, max = Math.max(...p.eux.map((j) => total(j, NB)));
+    const s = salle, max = Math.max(...p.eux.map((j) => total(j, taille(p.opts))));
     if (score === max && max > 0) s.w++;
     s.room.presence({ w: s.w, ...(s.hote ? { g: null } : {}) });
   }
-  if (etat.moi) {
-    const max = Math.max(...p.eux.map((j) => total(j, NB)));
+  if (etat.moi && !p.opts.enigme) { // les énigmes ne comptent pas dans les statistiques du quiz
+    const max = Math.max(...p.eux.map((j) => total(j, taille(p.opts))));
     api("partie", { id: p.id, graine: p.graine, niveau: p.niveau, opts: p.opts, nb: p.eux.length, gagne: p.eux.length > 1 && score === max && score > 0, rep: p.rep }).catch(() => annonce("La manche n'a pas pu être enregistrée sur votre compte."));
   }
   document.body.style.removeProperty("--fondJeu"); vueActuelle = "fin";
   publieHall(); bip(523, 659, 784, 1047); scrollTo(0, 0); resultats();
 }
 function resultats() {
-  const p = partie, cl = classe(p, NB).map((j) => ({ ...j, b: bonnes(j) })), foule = cl.length > 4;
+  const p = partie, cl = classe(p, taille(p.opts)).map((j) => ({ ...j, b: bonnes(j) })), foule = cl.length > 4;
   const max = cl[0].s, gagnants = cl.filter((j) => j.s === max), je = cl.find((j) => j.moi), seul = cl.length === 1;
-  const titre = seul ? `${je.b} sur 20` : gagnants.length > 1 ? "Égalité" : gagnants[0].moi ? "Vous gagnez la manche" : `${gagnants[0].n} gagne la manche`;
-  const sous = p.entraine ? `Entraînement au niveau ${p.niveau}. Relisez les explications ci-dessous.` : p.defi ? `${je.s} points au défi du jour. Ils comptent pour le classement de la semaine et pour votre ligue.` : seul ? `${je.s} points au niveau ${p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.niveau}, ${NIVEAUX[p.niveau - 1]}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
+  const titre = seul ? `${je.b} sur ${taille(p.opts)}` : gagnants.length > 1 ? "Égalité" : gagnants[0].moi ? "Vous gagnez la manche" : `${gagnants[0].n} gagne la manche`;
+  const sous = p.entraine ? `Entraînement au niveau ${p.niveau}. Relisez les explications ci-dessous.` : p.defi ? `${je.s} points au défi du jour. Ils comptent pour le classement de la semaine et pour votre ligue.` : seul ? `${je.s} points au niveau ${p.opts.enigme || p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.opts.enigme || p.niveau}, ${nomNiveau(p).toLowerCase()}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
   const s = salle, peut = s && joueurs().length >= 2;
-  const actions = p.defi ? '<button class="bouton fort" id="versClassement" type="button">Voir le classement</button>' : !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${p.niveau < 10 ? `<button class="bouton" id="monter">Passer au niveau ${p.niveau + 1}</button>` : ""}`
-    : s.hote ? `<button class="bouton fort" id="lancer" ${peut && s.cats.length ? "" : "disabled"}>${!s.cats.length ? "Choisissez une catégorie" : peut ? "Lancer une autre manche" : "En attente d'un adversaire"}</button>` : "<p>L'hôte peut lancer une autre manche.</p>";
-  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph, j.cd)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
-    `<div class="cadre salle">${s?.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}</section>${mosaique(s.cats)}` : ""}<section class="actions"><div class="rang">${actions}<button class="bouton clair" id="quitter">Menu principal</button></div>
+  const actions = p.defi ? '<button class="bouton fort" id="versClassement" type="button">Voir le classement</button>' : !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${(p.opts.enigme || p.niveau) < (p.opts.enigme ? 3 : 10) ? `<button class="bouton" id="monter">Passer au niveau ${(p.opts.enigme || p.niveau) + 1}</button>` : ""}`
+    : s.hote ? `<button class="bouton fort" id="lancer" ${peut && (s.enigme || s.cats.length) ? "" : "disabled"}>${!s.enigme && !s.cats.length ? "Choisissez une catégorie" : peut ? "Lancer une autre manche" : "En attente d'un adversaire"}</button>` : "<p>L'hôte peut lancer une autre manche.</p>";
+  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/${taille(p.opts)}`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph, j.cd)}<b>${esc(j.n)}</b><small>${j.b}/${taille(p.opts)}</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
+    `<div class="cadre salle">${s?.hote ? (s.enigme ? `<section>${niveauxEnigme(s.enigme)}</section>` : `<section>${escalier(s.niveau)}${typeReponse(s.libre)}</section>${mosaique(s.cats)}`) : ""}<section class="actions"><div class="rang">${actions}<button class="bouton clair" id="quitter">Menu principal</button></div>
     ${s && !foule ? `<p>Manches gagnées : ${joueurs().map((j) => `${esc(j.n)} ${j.w}`).join(", ")}</p>` : ""}</section>
     ${seul ? "" : detail(p, cl)}<section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Regles.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span>${q.figs ? `<div class="mini">${q.fig ? `<div>${Figures.enonce(q.fig)}</div>` : ""}<div>${Figures.choix(q.figs[q.bon], q.reponse)}</div></div>` : ""}<strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(q.e.court)}</p>${seul || foule ? "" : `<p class="autres">${p.eux.filter((j) => !j.moi).map((j) => `<span class="${gain(j, i) ? "ok" : ""}"><b>${esc(j.n)}</b> ${txt(aDit(j, i))}</span>`).join("")}</p>`}</div></li>`; }).join("")}</ol></section></div>`;
   if (resultats.h !== p.id + html || !$(".recap")) { resultats.h = p.id + html; vue.innerHTML = html; }
   if (s?.hote) majCats(s.cats);
 }
 async function solo(n, o = moi, entraine = false) {
-  moi.niveau = n; garde("moi", moi);
+  if (!o.enigme) moi.niveau = n; else if (o !== moi) moi.enigme = o.enigme;
+  garde("moi", moi);
   if (solo.occupe) return;
   solo.occupe = true; const jeton = preparation;
-  try { const g = await nouvelle(n, { cats: [...o.cats], libre: o.libre }); if (jeton === preparation && !salle) demarre({ ...g, entraine }); }
+  try { const g = await nouvelle(n, { cats: [...o.cats], libre: o.libre, enigme: o === moi ? (moi.jeu === "enigmes" ? moi.enigme : 0) : o.enigme }); if (jeton === preparation && !salle) demarre({ ...g, entraine }); }
   catch (e) { annonce(e.message); } finally { solo.occupe = false; }
 }
 
@@ -649,6 +668,9 @@ async function pageClassement() {
 const bac = Minibac({ $, vue, esc, pastille, moi, garde, annonce, bip, enJeu, segments, visibilite, identite, rejoindre, retour: () => accueil(), amis: () => amisAInviter(),
   profil: () => ({ n: moi.n, av: moi.av, ph: photoDe(), cd: cadreDe() }), nomVue: (v) => { vueActuelle = v; document.body.style.removeProperty("--fondJeu"); }, apresEtat: () => publieHall(), apresEntree: () => ecouteHall() });
 
+/* ---------- mots fléchés ---------- */
+const fleches = Fleches({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, nomVue: (v) => { vueActuelle = v; document.body.style.removeProperty("--fondJeu"); } });
+
 /* ---------- photo de profil ---------- */
 const camera = $("#camera"), video = $("#video"), apercu = $("#apercu");
 let flux = null;
@@ -698,13 +720,15 @@ function regle(o) {
   if (salle) { if (!salle.hote) return; Object.assign(salle, o); salle.room.presence(reglagesDe(salle)); publieHall(); dessine(); }
   else { Object.assign(moi, o); majAccueil(); }
 }
+function change(jeu) { moi.jeu = jeu; garde("moi", moi); if (!partie && !salle) accueil(); }
 const copie = (t, ok) => navigator.clipboard.writeText(t).then(() => annonce(ok), () => annonce(`Copie refusée. À recopier : ${t}`));
 const action = async (nom, corps, apres) => { try { await api(nom, corps); await apres?.(); } catch (e) { annonce(e.message); } };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset, ici = salle || moi;
-  if (bac.clic(b)) return;
+  if (bac.clic(b) || fleches.clic(b)) return;
+  if (d.enigme) return regle({ enigme: +d.enigme });
   if (d.choix) return repond(+d.choix);
   if (d.av) { return action("couleur", { couleur: +d.av }, () => { etat.moi.couleur = +d.av; appliqueCompte(); return compte(); }); }
   if (d.mode) return regle({ mode: +d.mode });
@@ -723,14 +747,15 @@ document.addEventListener("click", (e) => {
     reprendre: () => { if (flux) return etape(false); camera.close(); $("#fichier").click(); },
     retirePhoto: () => action("photo", { img: null }, () => { etat.moi.photo = null; return compte(); }),
     jouer: () => (moi.mode < 2 ? solo(moi.niveau, moi, !moi.mode) : entre(nouveauCode(), true)), lancer: lance, quitter: quitte, suivante: avance, passer: () => repond(-1),
-    encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => solo(partie.niveau + 1, partie.opts, partie.entraine),
+    encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => (partie.opts.enigme ? solo(1, { ...partie.opts, enigme: partie.opts.enigme + 1 }) : solo(partie.niveau + 1, partie.opts, partie.entraine)), indice,
+    ongletQuiz: () => change("quiz"), ongletEnigmes: () => change("enigmes"),
     copier: () => copie(salle?.code || bac.code(), "Code copié."), copierLien: () => copie(`${location.origin}/#${salle?.code || bac.code()}`, "Lien copié."),
     versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret, pause,
     recompense: () => { b.disabled = true; action("recompense", {}, () => annonce("Récompense reçue. Dépensez vos étoiles dans votre compte.")).then(blocJour); }, bascule: () => { creation = !creation; compte(); },
     compte: () => { if (partie || salle || bac.actif()) return annonce("Terminez ou quittez la partie pour ouvrir votre compte."); compte(); },
     deconnexion: () => action("deconnexion", {}, () => location.reload()),
     accepteInvitation: () => { $("#invitation").hidden = true; const c = invite; if (partie || salle || bac.actif()) quitte(); entre(c, false); }, refuseInvitation: () => { $("#invitation").hidden = true; },
-    menu: demandeMenu, rester: fermeDialogue, partir: quitte, logo: () => (partie || salle || bac.actif() ? demandeMenu() : accueil()) }[b.id];
+    menu: demandeMenu, rester: fermeDialogue, partir: quitte, logo: () => (partie || salle || fleches.actif() || bac.actif() ? demandeMenu() : accueil()) }[b.id];
   f?.();
 });
 document.addEventListener("input", (e) => {
@@ -747,7 +772,7 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = e.target.id, bouton = e.target.querySelector("button:not([type=button])");
   if (id === "bacForm") return bac.finit();
-  if (id === "ecrit") { const v = $("#reponse").value.trim(); return v ? repond(v) : $("#reponse").focus(); }
+  if (id === "ecrit") { const v = $("#reponse").value.trim(); return v ? essaie(v) : $("#reponse").focus(); }
   if (id === "rejoindre") { const c = $("#code").value.trim().toUpperCase(); return /^[A-Z]{4,5}$/.test(c) ? entre(c, false) : accueilErreur("Le code contient 4 lettres, ou 5 pour le mini-bac."); }
   bouton.disabled = true;
   try {
@@ -765,11 +790,12 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- démarrage ---------- */
 moi.n = nomPropre(moi.n); moi.av = entier(moi.av, 0, 5); moi.niveau = entier(moi.niveau, 1, 10); moi.mode = entier(moi.mode, 0, 5); moi.foule = entier(moi.foule, MIN_FOULE, MAX_FOULE);
-moi.cats = Regles.options(moi).cats; moi.libre = moi.libre === true; moi.ouverte = moi.ouverte !== false;
+moi.enigme = entier(moi.enigme, 1, 3); moi.cats = Regles.options({ cats: moi.cats }).cats; moi.libre = moi.libre === true; moi.ouverte = moi.ouverte !== false;
 majSon();
 // lien d'invitation : adresse du site suivie de #CODE
 function suisLien() {
   const c = location.hash.slice(1).toUpperCase();
+  if (/^(ENIGMES|FLECHES)$/.test(c) && !partie && !salle && !bac.actif()) return c === "ENIGMES" ? change("enigmes") : fleches.accueil();
   if (c === "MINIBAC") return partie || salle || bac.actif() ? undefined : bac.accueil();
   if (!/^[A-Z]{4,5}$/.test(c)) return;
   history.replaceState(null, "", location.pathname);

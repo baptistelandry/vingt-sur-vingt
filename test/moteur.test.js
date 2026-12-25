@@ -113,3 +113,37 @@ test("points : juste et rapide vaut plus que juste et lent", () => {
   for (let t = 0; t <= 0.9; t += 0.05) assert.ok(M.points(q, [2, t]) - M.points(q, [2, t + 0.1]) >= 7, String(t));
   for (let t = 0; t < 1; t += 0.01) assert.ok(M.points(q, [2, t]) >= M.points(q, [2, t + 0.01]));
 });
+
+test("symboles tapés au clavier acceptés pour leur nom", () => {
+  const x = (ok) => ({ q: "", libre: { ok: ok.map(M.norme), non: [] } });
+  for (const [s, n] of [["@", "Arobase"], ["#", "Dièse"], ["&", "Esperluette"], ["€", "Euro"], ["%", "Pourcentage"], ["_", "Tiret bas"], ["\\", "Barre oblique inversée"], ["...", "Points de suspension"], ["π", "Pi"]]) assert.ok(M.juste(x([n]), [s, 0]), s);
+  for (const [s, n] of [["#", "Arobase"], ["@", "Dièse"], ["€", "Dollar"], ["¤", "Euro"], [" ", "Point"]]) assert.ok(!M.juste(x([n]), [s, 0]), s);
+});
+test("énigmes : trois niveaux, solution acceptée, mêmes énigmes pour tous", () => {
+  for (const n of [1, 2, 3]) {
+    const vues = new Set();
+    for (let g = 0; g < 60; g++) {
+      const o = { enigme: n }, m = M.manche("e" + g, 1, o); assert.equal(m.length, [0, 10, 8, 5][n]); assert.deepEqual(m, M.manche("e" + g, 1, o));
+      for (const q of m) { vues.add(q.k); assert.ok(q.indice && q.e.court && q.duree); assert.ok(!/undefined|NaN/.test(JSON.stringify(q)), q.q); const r = "nb" in q.libre ? String(q.libre.nb).replace(".", ",") : q.reponse; assert.ok(M.juste(q, [r, 0]), q.q); assert.ok(!M.juste(q, ["zzz", 0])); }
+    }
+    assert.ok(vues.size > 40, String(vues.size));
+  }
+  const l = (({ graine, t }) => M.manche(graine, 1, { enigme: 1, t }))(M.prepare(1, { enigme: 1 }, new Set())); assert.equal(new Set(l.map((q) => q.k)).size, 10);
+});
+test("énigmes : une courte phrase est acceptée, une autre réponse non", () => {
+  const q = { q: "", libre: { ok: ["ombre"], non: [], souple: true } };
+  for (const t of ["une ombre", "c'est mon ombre", "Ombre"]) assert.ok(M.juste(q, [t, 0]), t);
+  for (const t of ["soleil", "l'air", "je dirais que c'est une lampe ou bien une ombre"]) assert.ok(!M.juste(q, [t, 0]), t);
+});
+test("mots fléchés : chaque mot a sa définition et chaque grille est cohérente", () => {
+  const G = require("../grilles/fleches.json");
+  for (const f of [1, 2, 3]) for (const g of G[f]) {
+    assert.equal(g.g.length, g.l * g.h); const couvertes = new Set();
+    for (const [i, s, d] of g.d) {
+      assert.equal(g.g[i], "#"); assert.ok(d.length > 1 && d.length <= 40, d); const bas = s === 1 || s === 2; let c = s === 0 || s === 2 ? i + 1 : i + g.l, n = 0; const debut = Math.floor(c / g.l);
+      while (c < g.g.length && g.g[c] !== "#" && (bas || Math.floor(c / g.l) === debut)) { couvertes.add(c); n++; c += bas ? g.l : 1; }
+      assert.ok(n >= 2, `${d} : ${n} lettre`);
+    }
+    assert.equal(couvertes.size, [...g.g].filter((c) => c !== "#").length);
+  }
+});

@@ -13,7 +13,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
 
   function accueil(erreur = "") {
     enJeu(false); nomVue("bac");
-    vue.innerHTML = `<div class="cadre haut">${Minibac.onglets(true)}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, huit catégories, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
+    vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("bac")}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, huit catégories, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
       <div class="prepare"><section class="panneau">${identite()}${choix(reglages())}<button class="bouton fort" id="bacCreer" type="button">Créer une partie</button><p class="erreur" id="erreur" role="alert">${esc(erreur)}</p></section><div class="panneau">${regles}</div></div></div>
       <div class="cadre deux">${rejoindre}<section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section></div>`;
     apresEntree();
@@ -151,7 +151,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     if (d.temps) return regle({ temps: +d.temps }), true;
     if (d.ouverte && ($("#bacCreer") || e)) return regle({ ouverte: d.ouverte === "true" }), true;
     if (d.conteste) { const [id, c] = d.conteste.split("/"); return dis("conteste", { id, c: +c }), true; }
-    const f = { bacCreer: () => ouvre("cree", reglages()), bacLancer: () => dis("lancer"), bacPret: () => dis("pret"), bacPause: () => dis("pause"), bacEncore: () => dis("encore"), ongletBac: () => accueil(), ongletQuiz: retour }[b.id];
+    const f = { bacCreer: () => ouvre("cree", reglages()), bacLancer: () => dis("lancer"), bacPret: () => dis("pret"), bacPause: () => dis("pause"), bacEncore: () => dis("encore"), ongletBac: () => accueil() }[b.id];
     if (f) f();
     return !!f;
   }
@@ -160,4 +160,4 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
   return { accueil, clic, finit, sort, entre: (c) => ouvre("entre", { code: c }), code: () => code, actif: () => !!code || attendu, enCours: () => !!e && !["attente", "fin"].includes(e.phase),
     ouverte: () => (e && e.hote === e.moi && e.ouverte && e.phase === "attente" ? { j: "bac", c: e.code, n: moi.n, l: e.lettres, k: e.js.length, m: MAX } : null) };
 };
-Minibac.onglets = (bac) => `<nav class="modes jeux" aria-label="Choix du jeu"><button type="button" id="ongletQuiz" aria-pressed="${!bac}">Quiz</button><button type="button" id="ongletBac" aria-pressed="${bac}">Mini-bac</button></nav>`;
+Minibac.onglets = (actif) => `<nav class="modes jeux" aria-label="Choix du jeu">${[["Quiz", "Quiz"], ["Enigmes", "Énigmes"], ["Fleches", "Mots fléchés"], ["Bac", "Mini-bac"]].map(([k, t]) => `<button type="button" id="onglet${k}" aria-pressed="${k.toLowerCase() === actif}">${t}</button>`).join("")}</nav>`;

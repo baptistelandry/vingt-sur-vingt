@@ -12,6 +12,38 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
   const large = async (p, ou) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "déborde : " + ou);
   const q = (p, i) => p.waitForSelector(`text=Question ${i}/20`, { timeout: 16000 });
   const parcours = {
+    async enigmes() {
+      const a = await ouvre("Awa"), b = await ouvre("Léo", 390, 800); await a.click("#ongletEnigmes"); await b.click("#ongletEnigmes"); await large(b, "accueil énigmes"); await photo(a, "enigmes", true); await photo(b, "enigmes-mobile", true);
+      const dites = {}; for (const p of [a, b]) p.on("response", async (r) => { if (r.url().endsWith("/api/questions")) dites[p === a ? "a" : "b"] = (await r.json()).qs; });
+      const rep = (q) => ("nb" in q.libre ? String(q.libre.nb).replace(".", ",") : q.reponse);
+      // seul, niveau 3 : indice, erreur puis bonne réponse
+      await b.click('[data-enigme="3"]'); await b.click('[data-mode="1"]'); await b.click("#jouer"); await b.waitForSelector("text=Question 1/5"); await large(b, "énigme");
+      await b.fill("#reponse", "zzz"); await b.click("#valider"); await b.waitForSelector("text=Cherchez encore"); await b.click("#indice"); await b.waitForSelector(".indice"); await photo(b, "enigme-mobile", true);
+      await b.fill("#reponse", rep(dites.b[0])); await b.click("#valider"); await b.waitForSelector(".suite.ok"); await photo(b, "enigme-vue-mobile", true); await b.click("#suivante");
+      for (let i = 2; i <= 5; i++) { await b.waitForSelector(`text=Question ${i}/5`); await b.click("#passer"); await b.click("#suivante"); }
+      await b.waitForSelector(".recap"); assert.equal(await b.locator(".recap li").count(), 5); await b.waitForSelector("text=1 sur 5"); await photo(b, "enigme-fin", true); await b.click("#versAccueil, #logo"); if (await b.isVisible("#partir")) await b.click("#partir"); await b.waitForSelector("text=Trois niveaux très différents");
+      // à deux, niveau 1
+      await a.click('[data-enigme="1"]'); await a.click('[data-mode="2"]'); await a.click("#jouer"); const code = await a.textContent(".code"); await b.fill("#code", code); await b.click("#rejoindre button"); await b.waitForSelector("text=Énigmes, niveau 1"); await photo(a, "enigme-salle", true);
+      await a.waitForSelector("#lancer:not([disabled])"); await a.click("#lancer"); await Promise.all([a, b].map((p) => p.waitForSelector("text=Question 1/10")));
+      await a.waitForTimeout(300); assert.equal(dites.a[0].q, dites.b[0].q); await a.fill("#reponse", rep(dites.a[0])); await a.click("#valider"); await b.click("#passer"); await a.waitForSelector(".suite.ok"); await a.waitForTimeout(500); await photo(a, "enigme-duo", true);
+      await a.click("#pret"); await b.click("#pret"); await a.waitForSelector("text=Question 2/10");
+    },
+    async fleches() {
+      const a = await ouvre("Awa", 1200, 1000), b = await ouvre("Léo", 390, 800);
+      for (const p of [a, b]) { await p.click("#ongletFleches"); await large(p, "accueil fléchés"); } await photo(a, "fleches", true); await photo(b, "fleches-mobile", true);
+      const lis = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("vsv-fleches")).partie);
+      await a.click('[data-force="3"]'); await a.click("#flNouvelle"); await a.waitForSelector(".flGrille"); await a.waitForTimeout(400); await photo(a, "grille3", true); await large(a, "grille 3");
+      const trop = () => [...document.querySelectorAll(".flGrille .def button")].filter((x) => x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent); assert.deepEqual(await a.evaluate(trop), []);
+      await a.click("#flQuitter"); await a.click('[data-force="2"]'); await a.click("#flNouvelle"); await a.waitForSelector(".flGrille"); await a.waitForTimeout(300); await photo(a, "grille2", true); assert.deepEqual(await a.evaluate(trop), []);
+      await b.click("#flNouvelle"); await b.waitForSelector(".flGrille"); await large(b, "grille mobile"); assert.deepEqual(await b.evaluate(trop), []);
+      // deux lettres au clavier, effacement, puis reprise après rechargement
+      await b.keyboard.press("w"); await b.keyboard.press("k"); await b.waitForTimeout(100); let g = await lis(b); assert.equal(g.s.filter(Boolean).length, 2); await b.keyboard.press("Backspace"); await b.waitForTimeout(100); await b.click("#flVerifier"); assert.equal(await b.locator(".flGrille .non").count(), 1); await photo(b, "grille-mobile", true);
+      await b.reload(); await b.click("#ongletFleches"); await b.click("#flReprendre"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille .l span:not(:empty)").count(), 1);
+      g = await lis(b); const cases = [...g.g].map((c, i) => [c, i]).filter(([c]) => c !== "#");
+      for (const [c, i] of cases) { await b.click(`[data-case="${i}"]`); await b.keyboard.press(c.toLowerCase()); }
+      await b.waitForSelector("text=Grille terminée"); await photo(b, "grille-finie", true); await b.click("#flQuitter2"); await b.waitForSelector("text=terminées : 1");
+      await b.click("#flJour"); await b.waitForSelector(".flGrille"); await b.click("#flMot"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
+    },
     async solo() {
       const p = await ouvre("Awa"); await photo(p, "accueil", true);
       assert.deepEqual(await p.$$eval(".mosaique button", (l) => l.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent)), []); await p.click('[data-toutes="0"]'); assert.ok(await p.isDisabled("#jouer"));

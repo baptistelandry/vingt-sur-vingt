@@ -39,14 +39,25 @@ function questions(b) {
   let x = manches.get(cle);
   if (x) manches.delete(cle);
   else {
-    const qs = Moteur.manche(...o).map(({ s, e, fam, ...q }) => ({ ...q, e: Explique({ ...q, s, e }) }));
+    const qs = Moteur.manche(...o).map(({ s, e, fam, ...q }) => ({ ...q, e: q.d === "enigme" ? e : Explique({ ...q, s, e }) }));
     x = zlib.gzipSync(JSON.stringify({ qs }));
     if (manches.size >= MAX_MANCHES) manches.delete(manches.keys().next().value);
   }
   manches.set(cle, x);
   return x;
 }
+// mots fléchés : une grille au hasard que le joueur n'a pas faite, ou celle du jour
+const GRILLES = require("./grilles/fleches.json");
+const jourParis = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date());
+function grille(b) {
+  const f = [1, 2, 3].includes(b.f) ? b.f : 1, l = GRILLES[f];
+  if (b.jour) { const jour = jourParis(), n = (Math.floor(Date.parse(jour) / 864e5) * 7 + 3) % l.length; return { f, n, jour, ...l[n] }; }
+  if (Number.isInteger(b.n) && b.n >= 0 && b.n < l.length) return { f, n: b.n, ...l[b.n] };
+  const vues = new Set(Array.isArray(b.vues) ? b.vues.slice(-1000) : []), libres = l.map((_, i) => i).filter((i) => !vues.has(i)), n = (libres.length ? libres : l.map((_, i) => i))[Math.floor(Math.random() * (libres.length || l.length))];
+  return { f, n, ...l[n] };
+}
 const JEU = {
+  grille,
   // prépare une manche sans question déjà vue par ce joueur
   manche: (b) => Moteur.prepare(Math.min(10, Math.max(1, b.niveau | 0)), b.opts, typeof b.vues === "string" ? b.vues.split(" ").slice(-12000) : []),
   // explication qui tient compte de la réponse écrite par le joueur

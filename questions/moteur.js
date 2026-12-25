@@ -260,19 +260,22 @@ const Moteur = (() => {
     const duree = Math.round((calcule ? 20 + 2 * n : 20) + (x.sec || 0) + (o.libre ? 15 : 0) + Math.max(0, lettres - 200) / 20);
     return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x, d) : null, duree };
   }
+  const Enigmes = require("./enigmes.js")({ alea, norme, empreinte });
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {
     const n = Math.min(10, Math.max(1, niveau | 0 || 1)), o = options(opts);
+    if (o.enigme) return Array.from({ length: Regles.taille(o) }, (_, i) => Enigmes.fabrique(graine, o.enigme, i, o.t[i] || 0));
     return domaines(graine, n, o.cats).map((d, i) => fabrique(graine, n, o, d, i, o.t[i] || 0));
   }
   // prépare une manche sans question déjà vue : pour chaque place, on retire
   // jusqu'à trouver du neuf ; à défaut, on prend la question vue il y a le plus longtemps
   function prepare(niveau, opts, vues) {
     const graine = Math.random().toString(36).slice(2, 12), o = options(opts), rang = new Map([...vues].map((k, i) => [k, i])), pris = new Set(), fam = new Map();
-    const t = domaines(graine, niveau, o.cats).map((d, i) => {
+    const places = o.enigme ? Array(Regles.taille(o)).fill("enigme") : domaines(graine, niveau, o.cats);
+    const t = places.map((d, i) => {
       let mieux = null;
       for (let e = 0; e < 250; e++) {
-        const { k, fam: g } = fabrique(graine, niveau, o, d, i, e);
+        const { k, fam: g } = o.enigme ? Enigmes.fabrique(graine, o.enigme, i, e) : fabrique(graine, niveau, o, d, i, e);
         if (pris.has(k) || (g && e < 200 && (fam.get(g) || 0) >= (e < 40 ? 1 : e < 100 ? 2 : 4))) continue;
         const a = rang.has(k) ? rang.get(k) : -1;
         if (!mieux || a < mieux.a) mieux = { a, e, k, g };

@@ -66,7 +66,7 @@ input[type=range]{accent-color:var(--accent);padding:0;border:0;min-height:44px;
 .contours{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px;margin-top:10px}.contours button{display:flex;align-items:center;gap:14px;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--trait);background:#fff;font-weight:550;font-size:16px;line-height:1.25}.contours .pastille{margin:0;flex:none;width:42px;height:42px;font-size:17px}.contours small{display:block;font-weight:400}.contours [aria-pressed=true]{border-color:var(--encre);box-shadow:0 0 0 1px var(--encre)}.contours button:disabled{color:var(--gris)}
 
 /* mini-bac */
-.jeux{width:min(100%,320px);margin-bottom:22px;background:#e9ebf0}
+.jeux{width:min(100%,560px);margin-bottom:22px;background:#e9ebf0}
 .regles{display:grid;gap:12px;align-content:start}.regles .liste b{white-space:nowrap}
 .lettre{font-weight:700;line-height:1;color:var(--accent);letter-spacing:-.02em}
 .tirage{text-align:center;padding-top:12vh}.tirage .lettre{font-size:min(44vw,220px)}
@@ -197,3 +197,22 @@ dialog[open]{display:grid;gap:16px}dialog::backdrop{background:rgb(29 33 48/.5)}
 a.logo{display:flex;align-items:center;text-decoration:none}.sources{max-width:760px;display:grid;gap:20px}.sources li{padding:12px 0;border-top:1px solid var(--trait);overflow-wrap:anywhere}.sources a{color:var(--accent)}
 .pied{margin-top:auto;padding:26px 18px;text-align:center;font-size:15px;color:var(--gris)}.pied a{color:inherit}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* énigmes */
+.enigmes{display:grid;gap:10px}.enigmes button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;text-align:left;background:#fff;border:1px solid var(--trait);border-radius:16px;padding:16px 18px;align-items:start}
+.enigmes button:hover{border-color:var(--bord)}.enigmes button>b{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--fond);font-size:21px;font-weight:700}.enigmes strong{display:block;font-size:19px;font-weight:650}.enigmes span span{display:block;line-height:1.4}.enigmes small{display:block;color:var(--gris);font-size:15px;margin-top:4px}
+.enigmes [aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.enigmes [aria-pressed=true]>b{background:var(--accent);color:#fff}.reglesEnigme{margin-top:18px}.reglesEnigme b{font-weight:600;text-align:right}
+.aideEnigme{display:grid;gap:6px;justify-items:start}.aideEnigme .lien{padding-left:0}.indice{background:#fff;border:1px solid var(--trait);border-radius:12px;padding:10px 14px}#essai:empty{display:none}#essai{color:var(--faux);font-weight:550}.question.longue{font-size:clamp(18px,1.9vw,22px);line-height:1.5;font-weight:550;letter-spacing:0;text-wrap:pretty}
+/* mots fléchés */
+.fl{--t:62px;max-width:max-content;margin:auto;padding:14px max(2vw,10px) 40px;display:grid;gap:14px;width:100%}
+.flBarre{position:sticky;top:0;z-index:3;background:var(--fond);display:flex;align-items:center;gap:16px;padding:10px 2px;min-height:64px}.flBarre b{flex:1;font-size:20px;font-weight:650;line-height:1.25}.flBarre b small{display:block;font-weight:450;font-size:15px;color:var(--gris)}.flBarre time{font-variant-numeric:tabular-nums;font-weight:600;font-size:18px}
+.flCadre{overflow-x:auto;border-radius:6px;max-width:100%}.flGrille{position:relative;display:grid;width:max-content;border:1.5px solid var(--encre);background:var(--encre);gap:1px;user-select:none;-webkit-user-select:none}
+.flGrille>div{width:var(--t);height:var(--t);background:#fff;position:relative}.flGrille .def{background:#e9ebf1;display:grid;grid-auto-rows:minmax(0,1fr);gap:1px}.flGrille .def button{display:grid;place-items:center;text-align:center;font-size:calc(var(--t)*.172);line-height:1.04;font-weight:550;padding:1px 2px;overflow:hidden;hyphens:auto;overflow-wrap:anywhere;border-radius:0;letter-spacing:-.01em;min-height:0}.flGrille .def button+button{border-top:1px solid #9aa0ae}.flGrille .def .choisi{background:var(--accent);color:#fff}
+.flGrille .l{display:grid;place-items:center;font-size:calc(var(--t)*.56);font-weight:600;cursor:pointer;text-transform:uppercase;line-height:1}.flGrille .mot{background:var(--accentPale)}.flGrille .ici{background:#efc9d5;box-shadow:inset 0 0 0 2px var(--accent)}.flGrille .non{color:var(--faux);text-decoration:line-through}.flGrille .aide{color:#4a5a8a}.flGrille.fini .l{background:var(--justePale)}
+.flGrille svg{position:absolute;width:calc(var(--t)*.2);height:calc(var(--t)*.2);fill:none;stroke:var(--encre);stroke-width:2;pointer-events:none}.flGrille svg .p{fill:var(--encre);stroke:none}
+#flSaisie{position:absolute;width:var(--t);height:var(--t);opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}
+.flActions{display:flex;flex-wrap:wrap;gap:10px}.flFin{background:#fff;border:1px solid var(--trait);border-radius:16px;padding:18px 20px;display:grid;gap:12px}.fleche{display:inline-block;width:22px;height:22px;vertical-align:-5px;fill:none;stroke:currentColor;stroke-width:2}.fleche .p{fill:currentColor;stroke:none}.flLegende{list-style:none;padding:0;margin:0;display:grid;gap:12px}.flLegende li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}
+.jeux button{white-space:nowrap}
+@media(max-width:900px){.fl{--t:54px}}
+@media(max-width:560px){.fl{--t:45px}.flBarre b{font-size:18px}.flActions .bouton{flex:1 1 40%}.jeux{gap:0}.jeux button{flex:1 1 auto;padding-inline:4px;font-size:14.5px;letter-spacing:-.01em}.enigmes button{padding:14px;gap:12px}}
+.prepare:has(.enigmes)>.panneau{align-self:start}

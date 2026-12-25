@@ -5,7 +5,7 @@ Le dossier `banque/` est construit par `outils/construire.py` à partir des base
 Le contenu du dossier `banque/` est diffusé sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), sauf mention contraire.
 
 - **OpenQuizzDB**, par Philippe Bresoux et ses contributeurs : questions à choix multiples et anecdotes. CC BY-SA 4.0. https://www.openquizzdb.org (copie utilisée : https://github.com/Zeuh/OpenQuizzDB)
-- **Wiktionnaire**, par ses contributeurs : définitions, mots reconnus au mini-bac, synonymes, contraires, expressions, proverbes, origines des mots, citations. CC BY-SA 4.0. https://fr.wiktionary.org (extraction Wiktextract, copie utilisée : https://github.com/cristo67000/mot-juste)
+- **Wiktionnaire**, par ses contributeurs : définitions, mots reconnus au mini-bac, mots et définitions des mots fléchés, synonymes, contraires, expressions, proverbes, origines des mots, citations. CC BY-SA 4.0. https://fr.wiktionary.org (extraction Wiktextract, copie utilisée : https://github.com/cristo67000/mot-juste)
 - **Lexique 3.83**, par Boris New et Christophe Pallier : fréquence des mots. CC BY-SA 4.0. http://www.lexique.org
 - **wordfreq**, par Robyn Speer : fréquence des mots, pour estimer la difficulté. https://github.com/rspeer/wordfreq
 - **The Fjelstul World Cup Database**, © 2023 Joshua C. Fjelstul, Ph.D. : matchs de la Coupe du monde. CC BY-SA 4.0. https://github.com/jfjelstul/worldcup. Les données ont été filtrées et traduites.

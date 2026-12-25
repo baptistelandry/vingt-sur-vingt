@@ -9,6 +9,8 @@ const Regles = (() => {
   const NIVEAUX = ["Débutant", "Curieux", "Collégien", "Lycéen", "Bachelier", "Étudiant", "Érudit", "Professeur", "Savant", "Génie"];
   const NB = 20;
 
+  // un symbole seul se lit comme son nom : « @ » vaut « arobase »
+  const SYMBOLES = { "@": "arobase;arobas;a commercial;a rond;at", "#": "dièse;croisillon;hashtag;mot-dièse", "&": "esperluette;et commercial;perluète;et", "%": "pourcent;pour cent;pourcentage", "€": "euro;euros", "$": "dollar;dollars", "£": "livre;livre sterling;livres", "¥": "yen;yuan", "+": "plus;addition;signe plus;positif", "-": "moins;tiret;trait d'union;soustraction;signe moins", "−": "moins;soustraction;signe moins", "–": "tiret;moins", "_": "tiret bas;underscore;souligné", "*": "astérisque;étoile;fois", "×": "fois;multiplication;multiplié par", "÷": "divisé;division;divisé par", "/": "slash;barre oblique;divisé;division", "\\": "antislash;barre oblique inversée;backslash", "=": "égal;égalité;signe égal", "<": "inférieur;inférieur à;plus petit que", ">": "supérieur;supérieur à;plus grand que", "≠": "différent;différent de", "≈": "environ;à peu près égal", "°": "degré;degrés", "?": "point d'interrogation;interrogation", "!": "point d'exclamation;exclamation", ".": "point", ",": "virgule", ";": "point-virgule", ":": "deux-points;deux points", "...": "points de suspension;trois points", "…": "points de suspension;trois points", "'": "apostrophe", "’": "apostrophe", '"': "guillemets;guillemet", "«": "guillemets;guillemet", "»": "guillemets;guillemet", "()": "parenthèses;parenthèse", "(": "parenthèse;parenthèses", ")": "parenthèse;parenthèses", "[]": "crochets;crochet", "{}": "accolades;accolade", "~": "tilde", "^": "accent circonflexe;circonflexe", "´": "accent aigu", "`": "accent grave", "¨": "tréma", "|": "barre verticale;pipe", "√": "racine;racine carrée", "∞": "infini;l'infini", "π": "pi", "Ω": "oméga;ohm", "ω": "oméga", "α": "alpha", "β": "bêta", "γ": "gamma", "δ": "delta", "Δ": "delta", "λ": "lambda", "µ": "mu;micro", "μ": "mu;micro", "Σ": "sigma;somme", "σ": "sigma", "θ": "thêta", "φ": "phi", "©": "copyright;droit d'auteur", "®": "marque déposée", "™": "marque;trademark", "♀": "femme;féminin;femelle;vénus", "♂": "homme;masculin;mâle;mars", "♥": "cœur", "❤️": "cœur", "♠": "pique", "♣": "trèfle", "♦": "carreau", "♯": "dièse", "♭": "bémol", "♪": "note;note de musique;croche", "½": "un demi;demi;moitié" };
   const norme = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ł/g, "l").replace(/ø/g, "o").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9₀-₉]+/g, " ").trim().replace(/^(?:(?:le|la|les|l|un|une|des|du|de|d|en|au|aux|il|elle|c est) )+(?=.)/, "").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").trim();
   function distance(a, b) {
@@ -70,8 +72,13 @@ const Regles = (() => {
     const l = q.libre;
     if (!l || typeof texte !== "string" || !texte.trim()) return false;
     if ("nb" in l) { const v = lireNombre(texte); return Math.abs((Number.isNaN(v) ? lireNombre(nombres(texte)) : v) - l.nb) < 0.0051; }
+    const signe = texte.trim();
+    if (Object.hasOwn(SYMBOLES, signe) && !l.signe) return SYMBOLES[signe].split(";").some((x) => ecritJuste({ ...q, libre: { ...l, signe: true } }, x));
     const t = norme(texte);
     if (!t) return false;
+    if (l.code) return l.ok.includes(t.replace(/\D/g, ""));
+    // énigmes : la réponse peut être dite dans une courte phrase
+    if (l.souple && l.ok.some((x) => (" " + t + " ").includes(` ${x} `) && t.split(" ").length <= x.split(" ").length + 4)) return true;
     if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
     if (l.strict || (l.non || []).includes(t)) return false;
     const sc = /siècle/i.test(q.q || ""), tn = nombres(texte, sc), chiffres = (s) => (s.match(/\d+/g) || []).join();
@@ -89,6 +96,8 @@ const Regles = (() => {
   // options de manche nettoyées : domaines connus, dans un ordre fixe
   function options(o) {
     const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
+    const enigme = [1, 2, 3].includes(o?.enigme) ? o.enigme : 0;
+    if (enigme) return { cats: TOUS, libre: true, enigme, t: Array.isArray(o.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
     return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
   }
   // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question
@@ -113,6 +122,9 @@ const Regles = (() => {
     return ((h ^ (h >>> 16)) >>> 0).toString(36);
   }
 
-  return { DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, distance, lireNombre, empreinte, LIGUES, ligue, CADRES };
+  // énigmes : nom, nombre par manche, temps, description
+  const ENIGMES = [null, ["Devinettes", 10, "45 secondes", "Des images et des charades. La réponse est un mot de tous les jours."], ["Pièges", 8, "1 minute 40", "La première idée est souvent fausse. Un peu de calcul, beaucoup d'attention."], ["Expert", 5, "5 minutes", "De la vraie logique : menteurs, maisons, codes, probabilités. Prenez un papier."]];
+  const taille = (o) => (o?.enigme ? ENIGMES[o.enigme][1] : NB);
+  return { ENIGMES, taille, DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, distance, lireNombre, empreinte, LIGUES, ligue, CADRES };
 })();
 if (typeof module !== "undefined") module.exports = Regles;
