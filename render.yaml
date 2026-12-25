@@ -7,3 +7,6 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL # adresse PostgreSQL, à saisir dans Render ; sans elle, pas de comptes
+        sync: false

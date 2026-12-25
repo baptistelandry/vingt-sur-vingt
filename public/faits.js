@@ -11,10 +11,15 @@ const lire = (txt) => txt.trim().split("\n").flatMap((l) => {
     return { n: +l.slice(0, p), k, v };
   });
 });
-const paires = (d, q, inv, t) => FAITS.push({ type: "paires", d, q, inv, rows: lire(t) });
+// libre : sens utilisables quand le joueur écrit sa réponse. "v" = écrire la réponse,
+// "k" = écrire la clé, "n" = le nom de famille suffit, "1" = donner la première lettre.
+const paires = (d, q, inv, t, libre = "") => {
+  const f = FAITS.find((x) => x.d === d && x.q === q);
+  if (f) f.rows.push(...lire(t)); else FAITS.push({ type: "paires", d, q, inv, libre, rows: lire(t) });
+};
 const nombres = (d, q, t) => FAITS.push({ type: "nombres", d, q, rows: lire(t).map((r) => ({ ...r, v: +r.v })) });
 const dates = (d, qa, q1, t) => FAITS.push({ type: "dates", d, q: qa, q1, rows: lire(t).map((r) => ({ ...r, v: +r.v })) });
-const qcm = (d, t) => FAITS.push({ type: "qcm", d, rows: t.trim().split("\n").map((l) => {
+const qcm = (d, t) => FAITS.push({ type: "qcm", d, libre: "v", rows: t.trim().split("\n").map((l) => {
   const [n, q, ...c] = l.split("|").map((x) => x.trim());
   return { n: +n, k: q, c };
 }) });
@@ -31,7 +36,7 @@ paires("geo", "Quelle est la capitale de ce pays : {} ?", "De quel pays {} est-e
 8: Azerbaïdjan=Bakou; Ouzbékistan=Tachkent; Zambie=Lusaka; Mozambique=Maputo; Honduras=Tegucigalpa; Nicaragua=Managua; Rwanda=Kigali; Laos=Vientiane; Oman=Mascate; Namibie=Windhoek; Macédoine du Nord=Skopje; Sierra Leone=Freetown
 9: Kirghizistan=Bichkek; Tadjikistan=Douchanbé; Turkménistan=Achgabat; Malawi=Lilongwe; Botswana=Gaborone; Érythrée=Asmara; Bhoutan=Thimphou; Suriname=Paramaribo; Guyana=Georgetown; Burundi=Gitega; Belize=Belmopan; Fidji=Suva
 10: Vanuatu=Port-Vila; Tonga=Nuku'alofa; Samoa=Apia; Lesotho=Maseru; Palaos=Ngerulmud; Comores=Moroni; Tuvalu=Funafuti; Îles Salomon=Honiara; Sainte-Lucie=Castries; Grenade=Saint-Georges; Dominique=Roseau; Brunei=Bandar Seri Begawan
-`);
+`, "vk");
 paires("geo", "Dans quel pays se trouve ce lieu : {} ?", "Lequel de ces lieux se trouve dans ce pays : {} ?", `
 1: La tour Eiffel=France; Le Colisée=Italie; Big Ben=Royaume-Uni; La statue de la Liberté=États-Unis; Les pyramides de Gizeh=Égypte
 2: Le Taj Mahal=Inde; La Sagrada Família=Espagne; Le Parthénon=Grèce; Le mont Fuji=Japon; La Cité interdite=Chine; Le Christ Rédempteur de Rio=Brésil
@@ -43,7 +48,7 @@ paires("geo", "Dans quel pays se trouve ce lieu : {} ?", "Lequel de ces lieux se
 8: Samarcande=Ouzbékistan; Le rocher de Sigiriya=Sri Lanka; Les ruines de Baalbek=Liban; Le lac Bled=Slovénie; Le salar d'Uyuni=Bolivie
 9: Le monastère de Tatev=Arménie; Les ruines de Tikal=Guatemala; Le delta de l'Okavango=Botswana; La ville de Paro=Bhoutan; Leptis Magna=Libye
 10: Les ruines de Nan Madol=Micronésie; Le site de Copán=Honduras; Les pyramides de Méroé=Soudan; Le cratère de Darvaza=Turkménistan; Les ruines de Merv=Turkménistan
-`);
+`, "v");
 nombres("geo", "Lequel de ces pays a la plus grande superficie ?", `
 1: Russie=17098; France=552; Belgique=31; Chine=9597; Luxembourg=2.6
 2: Canada=9985; Espagne=506; Suisse=41; Australie=7692; Portugal=92
@@ -88,7 +93,7 @@ paires("hist", "Qui se cache derrière cette description : {} ?", "Quelle descri
 8: Conquistador de l'Empire inca=Francisco Pizarro; Sultan vainqueur des croisés à Hattin=Saladin; Diplomate français au congrès de Vienne=Talleyrand; Moine qui dirigea Florence avant d'être brûlé en 1498=Savonarole
 9: Roi de Suède mort à Lützen en 1632=Gustave II Adolphe; Empereur du Mali au pèlerinage fastueux=Mansa Moussa; Shogun fondateur du shogunat d'Edo=Tokugawa Ieyasu; Ministre portugais qui reconstruisit Lisbonne après 1755=Le marquis de Pombal
 10: Roi des Wisigoths qui prit Rome en 410=Alaric; Général byzantin reconquérant de l'Afrique vandale=Bélisaire; Roi indien converti au bouddhisme après la guerre du Kalinga=Ashoka; Chef hongrois vainqueur des Ottomans à Belgrade en 1456=Jean Hunyadi
-`);
+`, "vn");
 
 /* ---------- Littérature ---------- */
 paires("lit", "Qui a écrit « {} » ?", "Laquelle de ces œuvres est signée {} ?", `
@@ -102,7 +107,7 @@ paires("lit", "Qui a écrit « {} » ?", "Laquelle de ces œuvres est signée {}
 8: Les Faux-monnayeurs=André Gide; Le Bruit et la Fureur=William Faulkner; La Vie mode d'emploi=Georges Perec; Les Enfants de minuit=Salman Rushdie; Mrs Dalloway=Virginia Woolf; Le Rivage des Syrtes=Julien Gracq; Fictions=Jorge Luis Borges; Le Tambour=Günter Grass; Beloved=Toni Morrison
 9: L'Homme sans qualités=Robert Musil; Pedro Páramo=Juan Rulfo; Le Livre de l'intranquillité=Fernando Pessoa; Les Âmes mortes=Nicolas Gogol; Le Guépard=Giuseppe Tomasi di Lampedusa; Belle du Seigneur=Albert Cohen; Les Soleils des indépendances=Ahmadou Kourouma; Le monde s'effondre=Chinua Achebe; Jacques le Fataliste=Denis Diderot
 10: La Mort de Virgile=Hermann Broch; Au-dessous du volcan=Malcolm Lowry; Les Tragiques=Agrippa d'Aubigné; Oblomov=Ivan Gontcharov; Le Dit du Genji=Murasaki Shikibu; Marelle=Julio Cortázar; Les Chants de Maldoror=Lautréamont; Impressions d'Afrique=Raymond Roussel; La Conscience de Zeno=Italo Svevo
-`);
+`, "vn");
 paires("lit", "Dans quelle œuvre rencontre-t-on ce personnage : {} ?", "Quel personnage apparaît dans « {} » ?", `
 1: Cosette=Les Misérables; Hermione Granger=Harry Potter; Le capitaine Nemo=Vingt Mille Lieues sous les mers; La reine de cœur=Alice au pays des merveilles
 2: Quasimodo=Notre-Dame de Paris; D'Artagnan=Les Trois Mousquetaires; Harpagon=L'Avare; Frodon Sacquet=Le Seigneur des anneaux; Long John Silver=L'Île au trésor
@@ -114,7 +119,7 @@ paires("lit", "Dans quelle œuvre rencontre-t-on ce personnage : {} ?", "Quel pe
 8: Lucien de Rubempré=Illusions perdues; Des Esseintes=À rebours; Bernard Marx=Le Meilleur des mondes; Oskar Matzerath=Le Tambour; Quentin Compson=Le Bruit et la Fureur
 9: Aldo, envoyé d'Orsenna=Le Rivage des Syrtes; Ulrich=L'Homme sans qualités; Tchitchikov=Les Âmes mortes; Solal=Belle du Seigneur; Okonkwo=Le monde s'effondre
 10: Le consul Geoffrey Firmin=Au-dessous du volcan; Zeno Cosini=La Conscience de Zeno; La Sibylle de Panzoust=Le Tiers Livre; Horacio Oliveira=Marelle; Giovanni Drogo=Le Désert des Tartares
-`);
+`, "v");
 
 /* ---------- Langue française ---------- */
 paires("lang", "Que signifie le mot « {} » ?", "Quel mot correspond à cette définition : {} ?", `
@@ -128,7 +133,7 @@ paires("lang", "Que signifie le mot « {} » ?", "Quel mot correspond à cette d
 8: nitescence=lueur, clarté; irréfragable=qu'on ne peut contredire; coruscant=qui brille vivement; captieux=qui cherche à induire en erreur; stipendié=payé pour une basse besogne; anachorète=religieux vivant en solitaire; thuriféraire=flatteur
 9: callipyge=qui a de belles fesses; immarcescible=qui ne peut se flétrir; psittacisme=répétition mécanique sans comprendre; valétudinaire=souvent malade; sycophante=délateur; procrastination=tendance à remettre au lendemain; logorrhée=flot de paroles intarissable
 10: nycthémère=durée de vingt-quatre heures; amphigouri=discours confus et incompréhensible; odonyme=nom de voie ou de rue; ultracrépidarianisme=parler de sujets hors de sa compétence; acmé=point culminant; abstème=qui ne boit pas d'alcool; haruspice=devin qui examine les entrailles; épanadiplose=reprise à la fin du mot placé au début
-`);
+`, "k1");
 paires("lang", "Que veut dire l'expression « {} » ?", null, `
 1: avoir une faim de loup=avoir très faim; il pleut des cordes=il pleut très fort; donner sa langue au chat=renoncer à deviner
 2: poser un lapin=ne pas venir à un rendez-vous; avoir le cafard=être triste; tomber dans les pommes=s'évanouir; avoir la main verte=être doué pour les plantes
@@ -154,7 +159,7 @@ paires("sci", "Quel est le symbole chimique de cet élément : {} ?", "Quel él�
 8: strontium=Sr; baryum=Ba; césium=Cs; arsenic=As; krypton=Kr; béryllium=Be; bismuth=Bi
 9: palladium=Pd; rubidium=Rb; polonium=Po; gallium=Ga; zirconium=Zr; sélénium=Se; thallium=Tl
 10: rhénium=Re; praséodyme=Pr; ruthénium=Ru; protactinium=Pa; hafnium=Hf; dysprosium=Dy; ytterbium=Yb; rhodium=Rh
-`);
+`, "vk");
 paires("sci", "Que mesure cette unité : {} ?", "Quelle est l'unité de cette grandeur : {} ?", `
 1: le mètre=la longueur; le kilogramme=la masse; la seconde=la durée
 2: le degré Celsius=la température; le mètre par seconde=la vitesse
@@ -166,7 +171,7 @@ paires("sci", "Que mesure cette unité : {} ?", "Quelle est l'unité de cette gr
 8: le tesla=l'induction magnétique; le lumen=le flux lumineux; la dioptrie=la vergence d'une lentille
 9: le weber=le flux magnétique; le henry=l'inductance; le siemens=la conductance électrique
 10: le sievert=la dose de rayonnement équivalente; le gray=la dose de rayonnement absorbée; le katal=l'activité catalytique; le stéradian=l'angle solide
-`);
+`, "vk");
 nombres("sci", "Lequel de ces éléments a le plus grand numéro atomique ?", `
 3: hydrogène=1; oxygène=8; fer=26; or=79; carbone=6
 5: sodium=11; cuivre=29; argent=47; uranium=92; plomb=82
@@ -201,14 +206,14 @@ paires("nat", "Comment s'appelle le petit de cet animal : {} ?", "De quel animal
 4: le cerf=le faon; le lièvre=le levraut; l'aigle=l'aiglon; la baleine=le baleineau
 5: la grenouille=le têtard; l'âne=l'ânon; le renard=le renardeau; le pigeon=le pigeonneau
 6: l'anguille=la civelle; le lapin=le lapereau; la pintade=le pintadeau; le dindon=le dindonneau
-`);
+`, "vk");
 paires("nat", "Quel est le cri de cet animal : {} ?", "Quel animal pousse ce cri : {} ?", `
 2: la vache=elle meugle; le cheval=il hennit; le mouton=il bêle; le lion=il rugit
 4: l'éléphant=il barrit; la grenouille=elle coasse; le corbeau=il croasse; l'âne=il brait
 6: le cerf=il brame; le hibou=il hulule; le renard=il glapit; le dindon=il glougloute
 8: le chameau=il blatère; la cigogne=elle claquette; la pie=elle jacasse; l'hirondelle=elle gazouille
 10: la caille=elle margote; la perdrix=elle cacabe; l'alouette=elle grisolle; le faisan=il criaille; le crocodile=il vagit
-`);
+`, "k");
 paires("nat", "Dans quel groupe classe-t-on cet animal : {} ?", "Lequel de ces animaux fait partie de ce groupe : {} ?", `
 1: le serpent=les reptiles; le chien=les mammifères; l'aigle=les oiseaux; la fourmi=les insectes; le requin=les poissons
 2: le dauphin=les mammifères; la grenouille=les amphibiens; l'araignée=les arachnides; la tortue=les reptiles
@@ -216,7 +221,7 @@ paires("nat", "Dans quel groupe classe-t-on cet animal : {} ?", "Lequel de ces a
 6: l'escargot=les mollusques; le cloporte=les crustacés; l'hippocampe=les poissons; la méduse=les cnidaires
 8: l'ornithorynque=les mammifères; l'étoile de mer=les échinodermes; la pieuvre=les mollusques; le corail=les cnidaires
 10: le concombre de mer=les échinodermes; l'orvet=les reptiles; la balane=les crustacés; le lombric=les annélides; l'axolotl=les amphibiens; la sangsue=les annélides
-`);
+`, "v");
 qcm("nat", `
 1|Combien de pattes a une araignée ?|8|6|10|4
 1|Quel organe pompe le sang ?|Le cœur|Le foie|Le poumon|L'estomac
@@ -305,7 +310,7 @@ paires("cine", "Qui a réalisé le film « {} » ?", "Lequel de ces films a ét�
 8: Cléo de 5 à 7=Agnès Varda; Nosferatu le vampire=F. W. Murnau; Stalker=Andreï Tarkovski; Hiroshima mon amour=Alain Resnais; Aguirre, la colère de Dieu=Werner Herzog; In the Mood for Love=Wong Kar-wai; Blow-Up=Michelangelo Antonioni
 9: Voyage à Tokyo=Yasujiro Ozu; L'Atalante=Jean Vigo; Pickpocket=Robert Bresson; Le Goût de la cerise=Abbas Kiarostami; Les Contes de la lune vague après la pluie=Kenji Mizoguchi; La Maman et la Putain=Jean Eustache; Greed (Les Rapaces)=Erich von Stroheim
 10: Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles=Chantal Akerman; La Passion de Jeanne d'Arc=Carl Theodor Dreyer; Sátántangó=Béla Tarr; L'Homme à la caméra=Dziga Vertov; Touki Bouki=Djibril Diop Mambéty; La Complainte du sentier=Satyajit Ray; Yi Yi=Edward Yang
-`);
+`, "vn");
 dates("cine", null, "Lequel de ces films est sorti le premier ?", `
 1: Blanche-Neige et les Sept Nains=1937; Le Roi lion=1994; La Reine des neiges=2013; Titanic=1997
 2: Les Temps modernes=1936; La Grande Vadrouille=1966; La Guerre des étoiles=1977; Avatar=2009; Shrek=2001
@@ -327,7 +332,7 @@ paires("mus", "Qui a composé ou créé cette œuvre : « {} » ?", "Laquelle de
 8: Les Tableaux d'une exposition=Moussorgski; Carmina Burana=Carl Orff; Faust (opéra)=Gounod; Les Planètes=Gustav Holst; Shéhérazade=Rimski-Korsakov; Finlandia=Sibelius; Gymnopédies=Erik Satie
 9: Pierrot lunaire=Schönberg; Wozzeck=Alban Berg; Pelléas et Mélisande (opéra)=Debussy; La Moldau=Smetana; Orfeo=Monteverdi; Les Indes galantes=Rameau; Didon et Énée=Purcell
 10: Quatuor pour la fin du temps=Olivier Messiaen; Le Marteau sans maître=Pierre Boulez; Jenůfa=Janáček; Spem in alium=Thomas Tallis; Le Grand Macabre=György Ligeti; Einstein on the Beach=Philip Glass; Ionisation=Edgard Varèse
-`);
+`, "vn");
 paires("mus", "À quelle famille appartient cet instrument : {} ?", "Lequel de ces instruments fait partie de cette famille : {} ?", `
 1: la guitare=les cordes pincées; le tambour=les percussions; la flûte=les bois; la trompette=les cuivres
 2: le violon=les cordes frottées; la harpe=les cordes pincées; le trombone=les cuivres; le xylophone=les percussions
@@ -349,14 +354,14 @@ paires("art", "Qui est l'auteur de cette œuvre : « {} » ?", "Laquelle de ces 
 8: Le Voyageur contemplant une mer de nuages=Caspar David Friedrich; L'Enterrement du comte d'Orgaz=Le Greco; La Vocation de saint Matthieu=Le Caravage; Les Hasards heureux de l'escarpolette=Fragonard; Broadway Boogie-Woogie=Piet Mondrian; L'Extase de sainte Thérèse=Le Bernin; Nu descendant un escalier=Marcel Duchamp
 9: Le Tricheur à l'as de carreau=Georges de La Tour; La Tempête (Venise)=Giorgione; Pèlerinage à l'île de Cythère=Antoine Watteau; Judith décapitant Holopherne (Offices)=Artemisia Gentileschi; Les Bergers d'Arcadie (Louvre)=Nicolas Poussin; Oiseau dans l'espace=Constantin Brancusi; Le Retable d'Issenheim=Matthias Grünewald
 10: La Flagellation du Christ (Urbino)=Piero della Francesca; La Descente de croix (Prado)=Rogier van der Weyden; Lamentation sur le Christ mort (Brera)=Andrea Mantegna; Le Bœuf écorché (vers 1925)=Chaïm Soutine; L'Entrée du Christ à Bruxelles=James Ensor; La Charrette de foin (Londres)=John Constable; L'Éléphant Célèbes=Max Ernst
-`);
+`, "vn");
 paires("art", "Quel architecte associe-t-on à ce bâtiment : {} ?", "Lequel de ces bâtiments associe-t-on à {} ?", `
 2: La Sagrada Família=Antoni Gaudí; La tour Eiffel (entreprise)=Gustave Eiffel
 4: La pyramide du Louvre=Ieoh Ming Pei; L'opéra Garnier=Charles Garnier; Le musée Guggenheim de Bilbao=Frank Gehry
 6: La Villa Savoye=Le Corbusier; La Maison sur la cascade=Frank Lloyd Wright; L'Institut du monde arabe=Jean Nouvel; L'opéra de Sydney=Jørn Utzon
 8: Le dôme de la cathédrale de Florence=Filippo Brunelleschi; La cathédrale de Brasilia=Oscar Niemeyer; La cathédrale Saint-Paul de Londres=Christopher Wren; La Villa Rotonda=Andrea Palladio
 10: L'église Saint-Charles-aux-Quatre-Fontaines=Francesco Borromini; Le pavillon allemand de Barcelone=Ludwig Mies van der Rohe; La Casa del Fascio de Côme=Giuseppe Terragni; Le sanatorium de Paimio=Alvar Aalto; Le palais Stoclet=Josef Hoffmann
-`);
+`, "vn");
 
 /* ---------- Sport ---------- */
 paires("sport", "Quel sport a rendu célèbre cette personne : {} ?", "Laquelle de ces personnes est célèbre dans ce sport : {} ?", `
@@ -370,7 +375,7 @@ paires("sport", "Quel sport a rendu célèbre cette personne : {} ?", "Laquelle 
 8: Ole Einar Bjørndalen=le biathlon; Christian d'Oriola=l'escrime; Steve Redgrave=l'aviron; Lin Dan=le badminton; Alexandre Karéline=la lutte
 9: Hakuho=le sumo; Pierre Jonquères d'Oriola=l'équitation; Phil Taylor=les fléchettes; Ronnie O'Sullivan=le snooker
 10: Jahangir Khan=le squash; Larissa Latynina=la gymnastique; Donald Bradman=le cricket; Bjørn Dæhlie=le ski de fond; Naim Süleymanoğlu=l'haltérophilie; Georg Hackl=la luge
-`);
+`, "v");
 paires("sport", "Quel pays a remporté la Coupe du monde de football {} ?", null, `
 1: 2018=France; 1998=France
 2: 2022=Argentine; 2014=Allemagne
@@ -378,7 +383,7 @@ paires("sport", "Quel pays a remporté la Coupe du monde de football {} ?", null
 6: 1994=Brésil; 1990=Allemagne de l'Ouest; 1986=Argentine; 1982=Italie; 1966=Angleterre
 8: 1978=Argentine; 1974=Allemagne de l'Ouest; 1970=Brésil; 1958=Brésil
 10: 1930=Uruguay; 1934=Italie; 1950=Uruguay; 1954=Allemagne de l'Ouest; 1962=Brésil; 1938=Italie
-`);
+`, "v");
 paires("sport", "Quelle ville a accueilli les Jeux olympiques d'été de {} ?", "Laquelle de ces années correspond à des Jeux d'été à {} ?", `
 1: 2024=Paris
 2: 2012=Londres; 2016=Rio de Janeiro
@@ -387,7 +392,7 @@ paires("sport", "Quelle ville a accueilli les Jeux olympiques d'été de {} ?", 
 7: 1988=Séoul; 1976=Montréal; 1972=Munich; 1936=Berlin
 9: 1968=Mexico; 1964=Tokyo; 1960=Rome; 1956=Melbourne; 1952=Helsinki
 10: 1928=Amsterdam; 1920=Anvers; 1912=Stockholm; 1904=Saint-Louis
-`);
+`, "v");
 qcm("sport", `
 1|Combien de joueurs une équipe de football aligne-t-elle sur le terrain ?|11|10|9|15
 2|Combien d'anneaux compte le drapeau olympique ?|5|4|6|7
@@ -414,14 +419,14 @@ paires("myth", "À quoi associe-t-on cette divinité : {} ?", "Quelle divinité 
 8: Némésis=la juste vengeance; Asclépios=la médecine; Quetzalcóatl=le serpent à plumes aztèque; Amaterasu=le soleil au Japon; Éris=la discorde
 9: Clio=l'histoire, parmi les Muses; Terpsichore=la danse, parmi les Muses; Ishtar=l'amour et la guerre à Babylone; Bragi=la poésie chez les Nordiques; Hygie=la santé
 10: Euterpe=la musique, parmi les Muses; Uranie=l'astronomie, parmi les Muses; Epona=les chevaux chez les Gaulois; Sucellos=le maillet chez les Gaulois; Inti=le soleil chez les Incas; Melpomène=la tragédie, parmi les Muses; Thalie=la comédie, parmi les Muses
-`);
+`, "k");
 paires("myth", "Quel est l'équivalent romain de ce dieu grec : {} ?", "Quel est l'équivalent grec de ce dieu romain : {} ?", `
 2: Zeus=Jupiter; Aphrodite=Vénus; Arès=Mars; Poséidon=Neptune
 4: Athéna=Minerve; Hermès=Mercure; Artémis=Diane; Héra=Junon; Dionysos=Bacchus
 6: Héphaïstos=Vulcain; Hadès=Pluton; Déméter=Cérès; Éros=Cupidon; Cronos=Saturne; Héraclès=Hercule
 8: Hestia=Vesta; Perséphone=Proserpine; Asclépios=Esculape; Éos=Aurore; Niké=Victoria; Pan=Faunus
 10: Tyché=Fortuna; Léto=Latone; Ényo=Bellone; Hébé=Juventas; Ilithyie=Lucine; Séléné=Luna
-`);
+`, "vk");
 qcm("myth", `
 1|Quel héros grec est réputé pour ses douze travaux ?|Héraclès|Thésée|Persée|Ulysse
 1|Quel cheval ailé appartient à la mythologie grecque ?|Pégase|Sleipnir|Bucéphale|Centaure
@@ -451,14 +456,14 @@ paires("tech", "À qui doit-on principalement cette invention : {} ?", "Quelle i
 8: le langage C=Dennis Ritchie; la souris d'ordinateur=Douglas Engelbart; le langage Python=Guido van Rossum; la théorie de l'information=Claude Shannon
 9: le compilateur A-0=Grace Hopper; le cube magique à faces colorées=Ernő Rubik; le procédé de synthèse de l'ammoniac=Fritz Haber; la bakélite=Leo Baekeland
 10: le langage Lisp=John McCarthy; le télégraphe optique à bras=Claude Chappe; le premier calculateur Z3=Konrad Zuse; le datagramme du réseau Cyclades=Louis Pouzin; le protocole TCP, avec Bob Kahn=Vint Cerf
-`);
+`, "vn");
 paires("tech", "Que signifie le sigle {} ?", "Quel sigle correspond à : {} ?", `
 2: USB=Universal Serial Bus; GPS=Global Positioning System; PC=Personal Computer
 4: PDF=Portable Document Format; CPU=Central Processing Unit; RAM=Random Access Memory; LED=Light-Emitting Diode
 6: HTML=HyperText Markup Language; GPU=Graphics Processing Unit; HTTP=HyperText Transfer Protocol; URL=Uniform Resource Locator
 8: DNS=Domain Name System; SQL=Structured Query Language; IP=Internet Protocol; CSS=Cascading Style Sheets; API=Application Programming Interface
 10: DHCP=Dynamic Host Configuration Protocol; BIOS=Basic Input/Output System; ARP=Address Resolution Protocol; FPGA=Field-Programmable Gate Array; ASCII=American Standard Code for Information Interchange; NAT=Network Address Translation
-`);
+`, "k");
 qcm("tech", `
 1|Quel appareil sert à écrire sur un ordinateur ?|Le clavier|L'écran|L'enceinte|Le routeur
 1|Quel objet permet de se connecter sans fil à Internet chez soi ?|La box Wi-Fi|L'imprimante|Le scanner|La souris
@@ -485,7 +490,7 @@ paires("gastro", "De quel pays vient cette spécialité : {} ?", "Laquelle de ce
 8: le rendang=Indonésie; l'adobo au vinaigre et à la sauce soja=Philippines; le bobotie=Afrique du Sud; le kouign-amann=France; la svíčková=Tchéquie; la bandeja paisa=Colombie
 9: l'amok de poisson=Cambodge; le mohinga=Birmanie; le hákarl=Islande; le ghormeh sabzi=Iran; le plov de Samarcande=Ouzbékistan; le ravitoto=Madagascar
 10: l'ema datshi=Bhoutan; les cepelinai=Lituanie; le beshbarmak=Kazakhstan; le chivito=Uruguay; le laap=Laos; le rolex, omelette roulée=Ouganda; la mămăligă=Roumanie
-`);
+`, "v");
 qcm("gastro", `
 1|Avec quel fruit fait-on le cidre ?|La pomme|Le raisin|La cerise|La prune
 2|Avec quoi fabrique-t-on le chocolat ?|Des fèves de cacao|Des noisettes|Des grains de café|Des châtaignes
@@ -510,7 +515,7 @@ paires("philo", "Quel philosophe a écrit « {} » ?", "Lequel de ces ouvrages e
 8: Phénoménologie de l'esprit=Hegel; Être et Temps=Martin Heidegger; La Condition de l'homme moderne=Hannah Arendt; Enquête sur l'entendement humain=David Hume; Consolation de la philosophie=Boèce
 9: Tractatus logico-philosophicus=Ludwig Wittgenstein; Totalité et Infini=Emmanuel Levinas; Monadologie=Leibniz; Ou bien… ou bien=Søren Kierkegaard; Matière et Mémoire=Henri Bergson; Mille Plateaux=Deleuze et Guattari
 10: Le Guide des égarés=Maïmonide; Somme contre les gentils=Thomas d'Aquin; Phénoménologie de la perception=Maurice Merleau-Ponty; Le Principe responsabilité=Hans Jonas; Proslogion=Anselme de Cantorbéry; Ennéades=Plotin; De la grammatologie=Jacques Derrida
-`);
+`, "vn");
 qcm("philo", `
 1|Que cherche surtout la philosophie, d'après son étymologie ?|La sagesse|La richesse|La gloire|La vitesse
 1|Dans quel pays sont nés Socrate et Platon ?|La Grèce|L'Italie|L'Égypte|La France
@@ -548,7 +553,7 @@ paires("eco", "Quelle est la monnaie de ce pays : {} ?", "Lequel de ces pays uti
 8: Géorgie=le lari; Éthiopie=le birr; Paraguay=le guarani; Kazakhstan=le tenge; Mongolie=le tugrik; Albanie=le lek
 9: Arménie=le dram; Birmanie=le kyat; Laos=le kip; Guatemala=le quetzal; Zambie=le kwacha; Angola=le kwanza; Honduras=le lempira
 10: Botswana=le pula; Vanuatu=le vatu; Bhoutan=le ngultrum; Gambie=le dalasi; Tonga=le pa'anga; Eswatini=le lilangeni; Mozambique=le metical; Papouasie-Nouvelle-Guinée=le kina
-`);
+`, "v");
 qcm("eco", `
 1|Où garde-t-on généralement son argent en sécurité ?|À la banque|À la mairie|À la bibliothèque|Au stade
 1|Qui dirige une commune en France ?|Le maire|Le préfet|Le ministre|Le député
@@ -572,4 +577,4 @@ qcm("eco", `
 10|Comment appelle-t-on un bien dont la demande augmente quand son prix monte, faute d'alternative ?|Un bien de Giffen|Un bien public|Un bien normal|Un bien complémentaire
 `);
 
-if (typeof module !== "undefined") module.exports = { FAITS };
+if (typeof module !== "undefined") { module.exports = { FAITS, paires, nombres, dates, qcm }; require("./faits2.js"); }

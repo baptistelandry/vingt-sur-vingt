@@ -22,7 +22,7 @@ const Moteur = (() => {
     ["renoncer à deviner", "abandonner"], ["subir des conditions humiliantes", "s'humilier devant un adversaire"],
     ["la médecine", "la santé"], ["la guerre brutale", "la sagesse et la stratégie"], ["l'amour et la beauté", "le désir amoureux"],
     ["Allemagne", "Allemagne de l'Ouest"], ["Royaume-Uni", "Écosse", "Angleterre"],
-    ["le dollar", "l'euro et le dollar"], ["Ukraine", "Pologne"],
+    ["le dollar", "l'euro et le dollar"], ["Ukraine", "Pologne"], ["l'Aubrac", "l'Auvergne"], ["la roupie", "la roupie indonésienne"], ["Facebook", "Google"], ["Bell Labs", "Sun Microsystems"],
   ];
   const conflit = (a, b) => a === b || PROCHES.some((g) => g.includes(a) && g.includes(b));
 
@@ -48,7 +48,7 @@ const Moteur = (() => {
     const ajoute = (x) => { if (choix.length < 4 && Number.isFinite(x) && !choix.some((y) => fr(y) === fr(x)) && (bon < 0 || x >= 0)) choix.push(x); };
     r.mix(pieges).forEach(ajoute);
     for (let i = 0; choix.length < 4 && i < 60; i++) ajoute(bon + r.un([-1, 1]) * p * r.e(1, 4 + i));
-    return { q, c: choix.map((x) => fr(x) + suffixe) };
+    return { q, c: choix.map((x) => fr(x) + suffixe), libre: { nb: bon } };
   }
 
   const pgcd = (a, b) => (b ? pgcd(b, a % b) : a);
@@ -96,14 +96,14 @@ const Moteur = (() => {
     arith: (max) => (r) => { const a = r.e(1, 20), k = r.e(2, max), t = [0, 1, 2, 3, 4].map((i) => a + i * k); return suite(r, t, [t[4] + 1, t[4] + k, t[4] - 1]); },
     geo: (r) => { const a = r.e(1, 6), k = r.e(2, 4), t = [0, 1, 2, 3, 4].map((i) => a * k ** i); return suite(r, t, [t[3] + (t[3] - t[2]), t[4] + a, t[4] * k]); },
     intrus: (r) => { const G = { fruits: "pomme,poire,cerise,banane", outils: "marteau,tournevis,scie,pince", oiseaux: "moineau,pigeon,merle,mésange", meubles: "table,armoire,commode,chaise", véhicules: "voiture,camion,moto,autobus", vêtements: "pull,chemise,jupe,manteau" }; const [a, b] = r.mix(Object.keys(G)); const x = r.un(G[b].split(",")); return { q: "Quel mot est l'intrus ?", c: [x, ...r.mix(G[a].split(",")).slice(0, 3)] }; },
-    jour: (max) => (r) => { const j = r.e(0, 6), n = r.e(2, max), ok = JOURS[(j + n) % 7]; return { q: `Nous sommes ${JOURS[j]}. Quel jour serons-nous dans ${n} jours ?`, c: [ok, ...r.mix(JOURS.filter((x) => x !== ok)).slice(0, 3)] }; },
-    ordre: (r) => { const [a, b, c, d] = r.mix(PRENOMS); return { q: `${a} est plus grand que ${b}. ${c} est plus petit que ${b}. ${d} est plus grand que ${a}. Qui est le plus grand des quatre ?`.replaceAll("grand que", "rapide que").replace("petit que", "lent que").replace("le plus grand", "le plus rapide"), c: [d, a, b, c] }; },
-    lettres: (r) => { const a = r.e(0, 8), k = r.e(2, 4), t = [0, 1, 2, 3, 4].map((i) => a + i * k); return { q: `Quelle lettre complète cette suite : ${t.slice(0, 4).map(L).join(" – ")} – … ?`, c: [L(t[4]), L(t[4] + 1), L(t[4] - 1), L(t[4] + 2)] }; },
+    jour: (max) => (r) => { const j = r.e(0, 6), n = r.e(2, max), ok = JOURS[(j + n) % 7]; return { q: `Nous sommes ${JOURS[j]}. Quel jour serons-nous dans ${n} jours ?`, c: [ok, ...r.mix(JOURS.filter((x) => x !== ok)).slice(0, 3)], libre: { ok: [ok] } }; },
+    ordre: (r) => { const [a, b, c, d] = r.mix(PRENOMS); return { q: `${a} est plus grand que ${b}. ${c} est plus petit que ${b}. ${d} est plus grand que ${a}. Qui est le plus grand des quatre ?`.replaceAll("grand que", "rapide que").replace("petit que", "lent que").replace("le plus grand", "le plus rapide"), c: [d, a, b, c], libre: { ok: [d] } }; },
+    lettres: (r) => { const a = r.e(0, 8), k = r.e(2, 4), t = [0, 1, 2, 3, 4].map((i) => a + i * k); return { q: `Quelle lettre complète cette suite : ${t.slice(0, 4).map(L).join(" – ")} – … ?`, c: [L(t[4]), L(t[4] + 1), L(t[4] - 1), L(t[4] + 2)], libre: { ok: [L(t[4])], strict: true } }; },
     altern: (r) => { const a = r.e(2, 12), k = r.e(3, 9), m = r.e(1, k - 1), t = [a]; for (let i = 0; i < 6; i++) t.push(t.at(-1) + (i % 2 ? -m : k)); return suite(r, t, [t[5] + k, t[5] - k, t[6] + 1]); },
     fibo: (r) => { const t = [r.e(1, 6), r.e(2, 9)]; while (t.length < 7) t.push(t.at(-1) + t.at(-2)); return suite(r, t, [t[6] + 1, t[5] * 2, t[6] - 2]); },
     quad: (r) => { const a = r.e(1, 9), k = r.e(1, 4), d = r.e(2, 4), t = [a]; for (let i = 0; i < 5; i++) t.push(t.at(-1) + k + i * d); return suite(r, t, [t[5] + d, t[5] - d, 2 * t[4] - t[3]]); },
     affine: (r) => { const a = r.e(1, 5), k = r.e(2, 3), b = r.un([-1, 1, 2, 3]), t = [a + 1]; for (let i = 0; i < 5; i++) t.push(t.at(-1) * k + b); return suite(r, t, [t[4] * k, t[5] + 1, t[4] * k - b]); },
-    code: (r) => { const k = r.e(1, 5), enc = (m, s) => [...m].map((c) => L(c.charCodeAt(0) - 65 + s)).join(""), [a, b] = r.mix(["CHAT", "LUNE", "PAIN", "ROSE", "VENT", "JOUR", "FLEUR", "TIGRE", "NAGE"]); return { q: `Dans un code, ${a} s'écrit ${enc(a, k)}. Comment s'écrit ${b} ?`, c: [enc(b, k), enc(b, k + 1), enc(b, k - 1 || -1), enc(b, -k - 1)] }; },
+    code: (r) => { const k = r.e(1, 5), enc = (m, s) => [...m].map((c) => L(c.charCodeAt(0) - 65 + s)).join(""), [a, b] = r.mix(["CHAT", "LUNE", "PAIN", "ROSE", "VENT", "JOUR", "FLEUR", "TIGRE", "NAGE"]); return { q: `Dans un code, ${a} s'écrit ${enc(a, k)}. Comment s'écrit ${b} ?`, c: [enc(b, k), enc(b, k + 1), enc(b, k - 1 || -1), enc(b, -k - 1)], libre: { ok: [enc(b, k)], strict: true } }; },
     age: (r) => { const x = r.e(4, 14), k = r.e(2, 4), n = r.e(2, 9), [a, b] = r.mix(PRENOMS); return num(r, `${a} a ${k} fois l'âge de ${b}. Dans ${n} ans, leurs âges totaliseront ${x * (k + 1) + 2 * n} ans. Quel âge a ${b} aujourd'hui ?`, x, [x + n, x + 1, k * x], " ans"); },
     horloge: (r) => { const h = r.e(1, 11), m = r.un([0, 10, 20, 30, 40, 50]); let a = Math.abs(30 * h - 5.5 * m); a = Math.min(a, 360 - a); return num(r, `Quel est le plus petit angle entre les aiguilles d'une horloge à ${h} h ${String(m).padStart(2, "0")} ?`, a, [a + 5, a + 15, Math.abs(a - 10)], "°"); },
     ouvriers: (r) => { const a = r.e(2, 6), b = r.e(3, 10), c = a * r.e(2, 3); return num(r, `${a} machines font une commande en ${b * (c / a)} heures. Combien d'heures faut-il à ${c} machines identiques ?`, b, [b * (c / a) ** 2, b * (c / a), b + 1], " h"); },
@@ -121,9 +121,74 @@ const Moteur = (() => {
     [S.affine, S.ouvriers, S.age, S.fibo], [S.robinet, S.poignees, S.mixte, S.affine], [S.horloge, S.cubes, S.des, S.mixte], [S.tribo, S.horloge, S.cubes, S.des, S.robinet],
   ];
 
+  /* ---------- réponses écrites ---------- */
+  const norme = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ł/g, "l").replace(/ø/g, "o").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9₀-₉]+/g, " ").trim().replace(/^(?:(?:le|la|les|l|un|une|des|du|de|d|en|au|aux|il|elle|c est) )+(?=.)/, "").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").trim();
+  const SYN = {
+    "royaume uni": ["angleterre", "grande bretagne", "uk"], "etats unis": ["usa", "us", "amerique", "etats unis d amerique"], pekin: ["beijing"], kiev: ["kyiv"], birmanie: ["myanmar"], tchequie: ["republique tcheque"],
+    "emirats arabes unis": ["emirats", "eau"], "pays bas": ["hollande"], "coree du sud": ["coree"], "allemagne de l ouest": ["allemagne", "rfa"], "republique democratique du congo": ["rdc", "congo kinshasa", "congo"], mexico: ["mexico city"], "new delhi": ["delhi"], washington: ["washington dc"],
+    football: ["foot", "soccer"], "basket ball": ["basket"], handball: ["hand"], "volley ball": ["volley"], athletisme: ["course", "sprint", "course a pied"], "formule 1": ["f1", "course automobile", "automobile"], rallye: ["course automobile", "automobile"], "ski alpin": ["ski"], "ski de fond": ["ski"], "tennis de table": ["ping pong"], moto: ["motocyclisme", "moto gp"], cyclisme: ["velo"], "hockey sur glace": ["hockey"], echecs: ["jeu d echecs"], snooker: ["billard"], halterophilie: ["halteres"], "canoe": ["canoe kayak", "kayak"],
+    "napoleon ier": ["napoleon", "bonaparte", "napoleon bonaparte", "napoleon 1er", "napoleon premier"], "francois ier": ["francois 1er", "francois premier"], "elisabeth ire": ["elisabeth 1re", "elisabeth premiere", "elizabeth i"], moliere: ["jean baptiste poquelin"], "louis xiv": ["louis 14"], "louis xvi": ["louis 16"], "henri iv": ["henri 4"], heracles: ["hercule"], hercule: ["heracles"], ulysse: ["odysseus"],
+    "sel de table": ["sel", "chlorure de sodium"], calcaire: ["carbonate de calcium"], "alcool des boissons": ["ethanol", "alcool"], "dioxyde de carbone": ["gaz carbonique", "co2"], "eau oxygenee": ["peroxyde d hydrogene"], silice: ["quartz", "sable"], "energie": ["travail"], duree: ["temps"], masse: ["poids"], longueur: ["distance"], "tension electrique": ["tension"], "intensite electrique": ["intensite", "courant"], "resistance electrique": ["resistance"], "charge electrique": ["charge"], "activite radioactive": ["radioactivite"],
+    mammiferes: ["mammifere"], bufflonne: ["buffle", "bufflone"], hibou: ["chouette"], "the beatles": ["beatles"], "conan doyle": ["doyle"], raoul: [], "etre humain": ["homme", "humain"], "sage": [],
+    "14 juillet": ["quatorze juillet"], elysee: ["palais de l elysee"], cote: [], "coree": [],
+  };
+  const PARTICULES = new Set("grand,jeune,ancien,ier,ire,magnifique,bref,ii,iii,adolphe,jr,ier,king,york".split(","));
+  // formes acceptées pour une bonne réponse ; « nom » : le nom de famille suffit
+  function formes(texte, nom) {
+    const f = new Set(), b = norme(texte);
+    const plus = (x) => { if (x) { f.add(x); (SYN[x] || []).forEach((y) => f.add(y)); } };
+    plus(b);
+    if (nom) for (const p of texte.split(/ et (?=[A-ZÉ])/)) {
+      const m = norme(p).split(" "), der = m.at(-1);
+      plus(m.join(" "));
+      if (m.length > 1 && der.length > 3 && !PARTICULES.has(der) && !/^[ivx]+$/.test(der)) plus(der);
+      const i = p.search(/\b(de|du|des|van|von|d')\b ?/i);
+      if (i > 0) plus(norme(p.slice(i)));
+    }
+    return [...f];
+  }
+  function distance(a, b) {
+    let l = Array.from({ length: b.length + 1 }, (_, i) => i), av = [];
+    for (let i = 1; i <= a.length; i++) {
+      const n = [i];
+      for (let j = 1; j <= b.length; j++) {
+        n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], av[j - 2] + 1);
+      }
+      av = l; l = n;
+    }
+    return l[b.length];
+  }
+  const lireNombre = (s) => {
+    const t = String(s).replace(/[−–]/g, "-").replace(/(\d)[\s\u202f\u00a0](?=\d{3})/g, "$1").match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+))?/);
+    return t ? +t[1].replace(",", ".") / (t[2] ? +t[2] : 1) : NaN;
+  };
+  function ecritJuste(q, texte) {
+    const l = q.libre;
+    if (!l || typeof texte !== "string" || !texte.trim()) return false;
+    if ("nb" in l) return Math.abs(lireNombre(texte) - l.nb) < 0.0051;
+    const t = norme(texte);
+    if (!t) return false;
+    if (l.ok.includes(t) || l.ok.map((x) => norme(x)).includes(t)) return true;
+    if (l.strict || (l.non || []).includes(t)) return false;
+    // petites fautes de frappe tolérées, selon la longueur du mot
+    return l.ok.some((x) => { const n = norme(x), tol = n.length < 5 || /\d/.test(n) ? 0 : n.length < 9 ? 1 : 2; return tol && Math.abs(n.length - t.length) <= tol && distance(n, t) <= tol; });
+  }
+  const juste = (q, rep) => !!rep && (typeof rep[0] === "string" ? ecritJuste(q, rep[0]) : rep[0] === q.bon);
+
+  // un QCM peut se jouer en réponse libre si la réponse est courte et sans ambiguïté
+  function qcmLibre(x) {
+    const a = x.c[0], n = norme(a);
+    if (/…|laquelle des|lequel des|^Que |^Pourquoi|^De quoi |^Que devient|^De quels/i.test(x.k) || /[×⁻⁰O]\(|×|environ/i.test(a)) return false;
+    return n && n.split(" ").length <= 4 && n.length <= 26;
+  }
+  const nbDe = (a) => (/^[−-]?\d[\d \u202f\u00a0]*(,\d+)?( ?(%|°C|°|km\/s|km|m|ans|jours|points))?$/.test(a) ? lireNombre(a) : null);
+
   // lignes utilisables : le niveau demandé, puis on élargit s'il en manque
+  let ecart = 1; // écart de niveau toléré, élargi quand le stock de questions neuves s'épuise
   function pres(rows, n, min) {
-    for (let e = 1; e < 10; e++) { const p = rows.filter((x) => Math.abs(x.n - n) <= e); if (p.length >= min) return p; }
+    for (let e = ecart; e < 10; e++) { const p = rows.filter((x) => Math.abs(x.n - n) <= e); if (p.length >= min) return p; }
     return rows;
   }
   function leurres(r, rows, n, champ, juste, refuse) {
@@ -137,17 +202,31 @@ const Moteur = (() => {
     return out;
   }
   const remplir = (m, v) => (/^[AEIOUYÉÈÊÎÔaeiouéèêîô]/.test(v) ? m.replace(/ de \{\}/, " d'{}") : m).replace("{}", v);
-  function deFait(r, f, n) {
-    if (f.type === "qcm") { const x = r.un(pres(f.rows, n, 2)); return { q: x.k, c: x.c, k: x.k }; }
-    if (f.type === "paires") {
-      const x = r.un(pres(f.rows, n, 3)), inv = f.inv && r() < 0.5;
-      if (inv) return { q: remplir(f.inv, x.v), c: [x.k, ...leurres(r, f.rows, n, "k", x.k, (y) => conflit(y.v, x.v))], k: x.k };
-      return { q: remplir(f.q, x.k), c: [x.v, ...leurres(r, f.rows, n, "v", x.v, () => false)], k: x.k };
+  const annee = (v) => (v < 0 ? `${-v} av. J.-C.` : String(v));
+  function deFait(r, f, n, libre) {
+    if (f.type === "qcm") {
+      const x = r.un(pres(libre ? f.rows.filter(qcmLibre) : f.rows, n, 2)), nb = nbDe(x.c[0]);
+      return { q: x.k, c: x.c, k: x.k, libre: nb !== null ? { nb } : { ok: formes(x.c[0], /^(Qui|De qui|Quel (philosophe|savant|sociologue|économiste|astronome|mathématicien|naturaliste)|Quelle math)/.test(x.k)), non: x.c.slice(1).map(norme) } };
     }
-    if (f.type === "dates" && f.q && r() < 0.5) {
-      const x = r.un(pres(f.rows, n, 3)), ec = n < 4 ? 25 : n < 7 ? 12 : 6, c = [x.v];
-      while (c.length < 4) { const y = x.v + r.un([-1, 1]) * r.e(n < 4 ? 5 : 1, ec); if (y <= 2024 && !c.includes(y)) c.push(y); }
-      return { q: remplir(f.q, x.k), c: c.map(String), k: x.k };
+    if (f.type === "paires") {
+      const x = r.un(pres(f.rows, n, 3)), sens = f.libre || "";
+      const inv = libre ? sens.includes("k") && (!sens.includes("v") || r() < 0.5) : f.inv && r() < 0.5;
+      const champ = inv ? "k" : "v", bon = x[champ];
+      const c = [bon, ...leurres(r, f.rows, n, champ, bon, inv ? (y) => conflit(y.v, x.v) : () => false)];
+      let q = inv ? remplir(f.inv, x.v) : remplir(f.q, x.k), l;
+      if (libre) {
+        // plusieurs clés peuvent partager la même réponse : toutes sont acceptées
+        const bons = new Set(inv ? f.rows.filter((y) => conflit(y.v, x.v)).map((y) => y.k) : [bon]);
+        const ok = [...bons].flatMap((b) => formes(b, sens.includes("n")));
+        l = { ok, non: f.rows.map((y) => norme(y[champ])).filter((y) => !ok.includes(y)) };
+        if (sens.includes("1")) q += ` (commence par « ${bon.replace(/^(l'|la |le |les )/i, "")[0].toUpperCase()} »)`;
+      }
+      return { q, c, k: x.k, libre: l };
+    }
+    if (f.type === "dates" && f.q && (libre || r() < 0.5)) {
+      const x = r.un(pres(libre ? f.rows.filter((y) => y.v > 0) : f.rows, n, 3)), ec = n < 4 ? 25 : n < 7 ? 12 : 6, c = [x.v];
+      while (c.length < 4) { const y = x.v + r.un([-1, 1]) * r.e(n < 4 ? 5 : 1, ec); if (y && y * x.v > 0 && y <= 2024 && !c.includes(y)) c.push(y); }
+      return { q: remplir(f.q, x.k), c: c.map(annee), k: x.k, libre: { nb: x.v } };
     }
     // comparaison de quatre éléments
     const date = f.type === "dates", max = date ? (n < 4 ? 15 : n < 7 ? 6 : 2) : n < 4 ? 1.4 : n < 7 ? 1.15 : 1.04;
@@ -155,45 +234,70 @@ const Moteur = (() => {
     const loin = (a, b) => date ? Math.abs(a - b) >= max : Math.max(a, b) / Math.min(a, b) >= max;
     for (const x of [...pool, ...r.mix(f.rows)]) if (pris.length < 4 && pris.every((y) => y.k !== x.k && loin(x.v, y.v))) pris.push(x);
     pris.sort((a, b) => date ? a.v - b.v : b.v - a.v);
-    return { q: date ? f.q1 : f.q, c: pris.map((x) => x.k), k: (date ? "d:" : "n:") + pris.map((x) => x.k).join("|") };
+    return { q: date ? f.q1 : f.q, c: pris.map((x) => x.k), k: (date ? "d:" : "n:") + pris.map((x) => x.k).sort().join("|") };
   }
-  function question(r, d, n) {
-    if (d === "maths" || d === "logique") { const x = r.un((d === "maths" ? MATHS : LOGIQUE)[n - 1])(r); return { ...x, k: x.q }; }
-    const src = F.filter((f) => f.d === d), poids = src.map((f) => {
-      const p = f.rows.filter((x) => Math.abs(x.n - n) <= 1).length;
-      return f.type === "nombres" || f.type === "dates" ? Math.min(p, 8) : p;
+  const jouable = (f) => (f.type === "paires" ? /[vk]/.test(f.libre || "") : f.type === "dates" ? !!f.q : f.type === "qcm");
+  function question(r, d, n, libre) {
+    if (d === "maths" || d === "logique") {
+      let x; do x = r.un((d === "maths" ? MATHS : LOGIQUE)[n - 1])(r); while (libre && !x.libre);
+      return { ...x, k: x.q };
+    }
+    const src = F.filter((f) => f.d === d && (!libre || jouable(f))), poids = src.map((f) => {
+      const p = f.rows.filter((x) => Math.abs(x.n - n) <= 1 && (!libre || f.type !== "qcm" || qcmLibre(x))).length;
+      return f.type === "nombres" || (f.type === "dates" && !libre) ? Math.min(p, 8) : p;
     });
     let t = r() * poids.reduce((a, b) => a + b, 0), i = 0;
     while (i < src.length - 1 && (t -= poids[i]) >= 0) i++;
-    return deFait(r, src[i], n);
+    return deFait(r, src[i], n, libre);
   }
 
-  // manche : chaque domaine au moins une fois, puis des questions bonus
-  function manche(graine, niveau) {
-    const n = Math.min(10, Math.max(1, niveau | 0 || 1)), r = alea(`${graine}/${n}`), tous = Object.keys(DOMAINES);
-    const ordre = r.mix([...tous, ...r.mix(tous).slice(0, NB - tous.length)]), vus = new Set();
-    return ordre.map((d) => {
-      let x, essais = 0;
-      do x = question(r, d, n); while ((vus.has(x.k) || new Set(x.c).size < 4) && ++essais < 40);
-      vus.add(x.k);
-      const c = r.mix(x.c);
-      const calcul = d === "maths" || d === "logique";
-      return { d, q: x.q, c, bon: c.indexOf(x.c[0]), k: x.k, duree: calcul ? 20 + 2 * n : 20 };
+  const TOUS = Object.keys(DOMAINES);
+  // options de manche nettoyées : domaines connus, dans un ordre fixe
+  function options(o) {
+    const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
+    return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
+  }
+  // les 20 domaines de la manche : chacun revient aussi souvent que les autres
+  function domaines(graine, n, cats) {
+    const r = alea(`${graine}/${n}/ordre`), l = [];
+    while (l.length < NB) l.push(...r.mix(cats));
+    return r.mix(l.slice(0, NB));
+  }
+  function fabrique(graine, n, o, d, i, t) {
+    const r = alea(`${graine}/${n}/${i}/${t}/${o.libre ? "l" : "q"}`);
+    ecart = t < 60 ? 1 : t < 140 ? 2 : 4;
+    let x, e = 0;
+    do x = question(r, d, n, o.libre); while (new Set(x.c).size < 4 && ++e < 40);
+    const c = r.mix(x.c), calcul = d === "maths" || d === "logique";
+    return { d, q: x.q, c, bon: c.indexOf(x.c[0]), reponse: x.c[0], k: x.k, libre: o.libre ? x.libre : null, duree: (calcul ? 20 + 2 * n : 20) + (o.libre ? 15 : 0) };
+  }
+  // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
+  function manche(graine, niveau, opts) {
+    const n = Math.min(10, Math.max(1, niveau | 0 || 1)), o = options(opts);
+    return domaines(graine, n, o.cats).map((d, i) => fabrique(graine, n, o, d, i, o.t[i] || 0));
+  }
+  // prépare une manche sans question déjà vue : pour chaque place, on retire
+  // jusqu'à trouver du neuf ; à défaut, on prend la question vue il y a le plus longtemps
+  function prepare(niveau, opts, vues) {
+    const graine = Math.random().toString(36).slice(2, 12), o = options(opts), rang = new Map([...vues].map((k, i) => [k, i])), pris = new Set();
+    const t = domaines(graine, niveau, o.cats).map((d, i) => {
+      let mieux = null;
+      for (let e = 0; e < 250; e++) {
+        const k = fabrique(graine, niveau, o, d, i, e).k;
+        if (pris.has(k)) continue;
+        const a = rang.has(k) ? rang.get(k) : -1;
+        if (!mieux || a < mieux.a) mieux = { a, e, k };
+        if (a < 0) break;
+      }
+      mieux ||= { e: 0, k: "" };
+      pris.add(mieux.k);
+      return mieux.e;
     });
+    return { graine, t };
   }
-  // parmi plusieurs graines, garde celle qui répète le moins de questions déjà vues
-  function graineNeuve(niveau, vues) {
-    let mieux = null;
-    for (let i = 0; i < 40; i++) {
-      const g = Math.random().toString(36).slice(2, 12), t = manche(g, niveau).filter((q) => vues.has(q.k)).length;
-      if (!mieux || t < mieux.t) mieux = { g, t };
-      if (!t) break;
-    }
-    return mieux.g;
-  }
-  // points d'une réponse : 100 si juste, plus jusqu'à 50 selon la rapidité
-  const points = (q, rep) => (rep && rep[0] === q.bon ? 100 + Math.round(50 * (1 - Math.min(1, Math.max(0, rep[1])))) : 0);
+  // 100 points si juste, plus jusqu'à 50 selon la rapidité
+  const points = (q, rep) => (juste(q, rep) ? 100 + Math.round(50 * (1 - Math.min(1, Math.max(0, +rep[1] || 0)))) : 0);
 
-  return { DOMAINES, NIVEAUX, NB, manche, graineNeuve, points };
+  return { DOMAINES, NIVEAUX, NB, manche, prepare, options, points, juste };
 })();
 if (typeof module !== "undefined") module.exports = Moteur;

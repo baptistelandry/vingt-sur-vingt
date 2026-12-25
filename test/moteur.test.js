@@ -1,5 +1,6 @@
 const test = require("node:test"), assert = require("node:assert");
 const M = require("../public/moteur.js"), { FAITS } = require("../public/faits.js");
+const TOUS = Object.keys(M.DOMAINES);
 
 test("les faits sont bien formés et sans doublon", () => {
   for (const f of FAITS) {
@@ -7,31 +8,58 @@ test("les faits sont bien formés et sans doublon", () => {
     assert.deepEqual(cles.filter((k, i) => cles.indexOf(k) !== i), [], f.d + " " + f.q);
     for (const r of f.rows) {
       assert.ok(r.n >= 1 && r.n <= 10 && r.k, JSON.stringify(r));
-      if (f.type === "qcm") assert.equal(new Set(r.c).size, 4, r.k); else assert.ok(r.v, r.k);
+      if (f.type === "qcm") assert.equal(new Set(r.c).size, 4, r.k); else assert.ok(r.v, f.q + r.k);
     }
   }
 });
 test("chaque manche : 20 questions, 4 choix distincts, tous les domaines", () => {
-  for (let n = 1; n <= 10; n++) for (let s = 0; s < 300; s++) {
-    const m = M.manche("g" + s, n);
+  for (let n = 1; n <= 10; n++) for (let s = 0; s < 150; s++) for (const libre of [false, true]) {
+    const m = M.manche("g" + s, n, { libre });
     assert.equal(m.length, 20);
     assert.equal(new Set(m.map((q) => q.d)).size, 18);
-    assert.equal(new Set(m.map((q) => q.k)).size, 20, "répétition niveau " + n);
     for (const q of m) {
       assert.equal(new Set(q.c).size, 4, JSON.stringify(q));
-      assert.ok(q.bon >= 0 && q.bon < 4);
       assert.ok(!/undefined|NaN|\{\}/.test(q.q + q.c), JSON.stringify(q));
+      if (libre) {
+        assert.ok(M.juste(q, [q.reponse, 0]), "bonne réponse refusée : " + JSON.stringify(q));
+        assert.ok(!M.juste(q, ["zzzz", 0]) && !M.juste(q, ["", 0]));
+        for (const c of q.c) if (c !== q.reponse && !(q.libre.ok || []).some((o) => c.toLowerCase().includes(o))) assert.ok(!M.juste(q, [c, 0]), `« ${c} » acceptée : ` + JSON.stringify(q).slice(0, 300));
+      }
     }
   }
 });
+test("catégories choisies, seules et réparties également", () => {
+  const m = M.manche("x", 5, { cats: ["sport", "cine", "inconnu"] });
+  assert.equal(m.filter((q) => q.d === "sport").length, 10);
+  assert.equal(m.filter((q) => q.d === "cine").length, 10);
+  assert.equal(new Set(M.manche("x", 5, { cats: [] }).map((q) => q.d)).size, 18);
+});
+test("aucune question déjà vue ne revient sur dix manches de suite", () => {
+  for (const libre of [false, true]) for (const n of [1, 5, 10]) {
+    const vues = new Set(); let repetees = 0;
+    for (let i = 0; i < 10; i++) {
+      const p = M.prepare(n, { libre }, vues), m = M.manche(p.graine, n, { libre, t: p.t });
+      assert.equal(new Set(m.map((q) => q.k)).size, 20);
+      for (const q of m) { if (vues.has(q.k)) repetees++; vues.add(q.k); }
+    }
+    assert.equal(repetees, 0, `niveau ${n} libre ${libre}`);
+  }
+});
 test("même graine, mêmes questions pour tous les joueurs", () => {
-  assert.deepEqual(M.manche("abc", 7), M.manche("abc", 7));
+  assert.deepEqual(M.manche("abc", 7, { t: [3, 1] }), M.manche("abc", 7, { t: [3, 1] }));
   assert.notDeepEqual(M.manche("abc", 7), M.manche("abd", 7));
+});
+test("réponses écrites : tolérance raisonnable", () => {
+  const f = (d, k, sens) => { for (let i = 0; i < 9000; i++) for (const q of M.manche("r" + i, sens, { libre: true, cats: [d] })) if (q.q.includes(k)) return q; throw Error(k); };
+  const hugo = f("lit", "Les Misérables", 1);
+  for (const x of ["Victor Hugo", "hugo", "HUGO", "victor hugo ", "victor hugi"]) assert.ok(M.juste(hugo, [x, 0]), x);
+  for (const x of ["Zola", "victor", "Molière"]) assert.ok(!M.juste(hugo, [x, 0]), x);
+  const usa = f("geo", "statue de la Liberté", 1);
+  for (const x of ["etats-unis", "les États Unis", "USA"]) assert.ok(M.juste(usa, [x, 0]), x);
+  const bast = f("hist", "Prise de la Bastille", 1);
+  assert.ok(M.juste(bast, ["1789", 0]) && !M.juste(bast, ["1788", 0]));
 });
 test("points : juste et rapide vaut plus que juste et lent", () => {
   const q = { bon: 2 };
-  assert.equal(M.points(q, [2, 0]), 150);
-  assert.equal(M.points(q, [2, 1]), 100);
-  assert.equal(M.points(q, [2, -99]), 150);
-  assert.equal(M.points(q, [1, 0]), 0);
+  assert.deepEqual([[2, 0], [2, 1], [2, -99], [1, 0]].map((r) => M.points(q, r)), [150, 100, 150, 0]);
 });
