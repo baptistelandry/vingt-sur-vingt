@@ -248,7 +248,8 @@ const Moteur = (() => {
     if (/^([ivx]+|ier|1er|premier|jr|\d+)$/.test(m.at(-1)) || m.at(-1).length < 2) return [];
     return m.slice(1).map((_, i) => m.slice(i + 1).join(" ")).filter((n) => !tout.includes(` ${n} `) && !c.slice(1).some((x) => norme(x).split(" ").includes(m.at(-1))));
   }
-  const ferme = ({ libre: l, c, q }) => { if (!l.ok) return l; const ok = [...new Set([...l.ok, ...(l.strict ? [] : famille(c, q))])].map(norme); l = { ...l, ok: [...new Set([...l.ok, ...ok])] }; return { ...l, non: [...new Set([...(l.non || []), ...c.slice(1).map(norme)])].filter((x) => !ok.includes(x)) }; };
+  const abrege = require("./abreviations.js");
+  const ferme = ({ libre: l, c, q }, d) => { if (!l.ok) return l; const ok = [...new Set([...l.ok, ...(l.strict ? [] : [...famille(c, q), ...abrege(c, q, d)])])].map(norme); l = { ...l, ok: [...new Set([...l.ok, ...ok])] }; return { ...l, non: [...new Set([...(l.non || []), ...c.slice(1).map(norme)])].filter((x) => !ok.includes(x)) }; };
   function fabrique(graine, n, o, d, i, t) {
     const r = alea(`${graine}/${n}/${i}/${t}/${o.libre ? "l" : "q"}`);
     ecart = t < 60 ? 1 : t < 130 ? 2 : t < 200 ? 4 : 6;
@@ -257,7 +258,7 @@ const Moteur = (() => {
     const ordre = r.mix([0, 1, 2, 3]), c = x.figs ? ordre.map((_, j) => "Figure " + "ABCD"[j]) : ordre.map((j) => x.c[j]), bon = ordre.indexOf(0), reponse = c[bon];
     const calcule = d === "maths" || d === "logique", lettres = x.q.length + (o.libre || x.figs ? 0 : c.join("").length);
     const duree = Math.round((calcule ? 20 + 2 * n : 20) + (x.sec || 0) + (o.libre ? 15 : 0) + Math.max(0, lettres - 200) / 20);
-    return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x) : null, duree };
+    return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x, d) : null, duree };
   }
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {

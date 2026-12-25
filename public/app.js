@@ -509,7 +509,7 @@ function majJeu() {
   const vu = p.phase === "vu", n = p.i + (vu ? 1 : 0);
   const html = p.eux.length > 4 ? classement(p, n, vu) : scene("", p.eux.map((j) => {
     const r = reponses(j)[p.i], ok = Regles.juste(p.qs[p.i], r);
-    return { ...j, score: total(j, n), parti: !present(j), humeur: vu ? (ok ? "gagne" : "perd") : "", note: !present(j) ? "Déconnecté" : vu ? (ok ? "Juste" : "Raté") : r ? "A répondu" : "Réfléchit" };
+    return { ...j, score: total(j, n), parti: !present(j), humeur: vu ? (ok ? "gagne" : "perd") : "", note: !present(j) ? "Déconnecté" : vu ? `+${gain(j, p.i)}` : r ? "A répondu" : "Réfléchit" };
   }), true);
   if (z.dataset.h !== html) { z.dataset.h = html; z.innerHTML = html; }
 }
@@ -520,8 +520,10 @@ function classement(p, n, vu) {
   const l = classe(p, n), je = l.find((j) => j.moi), la = p.eux.filter(present), fait = la.filter((j) => reponses(j).length > p.i).length;
   return `<section class="scene compact"><div class="file"><p class="monRang"><b>${n ? rang(je.r) : "–"}</b><span>sur ${l.length}<small>${je.s} points</small></span></p>
     <ol class="tete3">${n ? l.slice(0, 3).map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph, j.cd)}<span><b>${esc(j.n)}</b><small>${j.s} points</small></span></li>`).join("") : ""}</ol>
-    <p class="recues">${vu ? ((b) => `${b} bonne${b > 1 ? "s" : ""} réponse${b > 1 ? "s" : ""}`)(p.eux.filter((j) => gain(j, p.i) > 0).length) : `${fait}/${la.length} réponses reçues`}</p></div></section>`;
+    <p class="recues">${vu ? ((b) => `${b} bonne${b > 1 ? "s" : ""} réponse${b > 1 ? "s" : ""}`)(p.eux.filter((j) => gain(j, p.i) > 0).length) : `${fait}/${la.length} réponses reçues`}</p></div>${vu ? `<ol class="gains" aria-label="Points gagnés à cette question">${l.map((j) => ({ ...j, g: gain(j, p.i) })).sort((a, b) => b.g - a.g).map((j) => `<li class="${j.g ? "ok" : ""} ${j.moi ? "moi" : ""}"><span>${esc(j.n)}</span><b>+${j.g}</b></li>`).join("")}</ol>` : ""}</section>`;
 }
+// points de chaque joueur à chacune des vingt questions
+const detail = (p, l) => `<section class="actions"><h2>Points par question</h2><div class="tableau" tabindex="0" role="region" aria-label="Points par question"><table><thead><tr><th scope="col">Joueur</th><th scope="col">Total</th>${p.qs.map((_, i) => `<th scope="col">${i + 1}</th>`).join("")}</tr></thead><tbody>${l.map((j) => `<tr><th scope="row">${esc(j.n)}</th><td><b>${j.s}</b></td>${p.qs.map((_, i) => { const g = gain(j, i); return `<td class="${g ? "ok" : ""}">${g}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 function fin() {
   const p = partie;
   p.phase = "fin"; clearInterval(horloge); fermeDialogue(); enJeu(false);
@@ -549,10 +551,10 @@ function resultats() {
   const s = salle, peut = s && joueurs().length >= 2;
   const actions = p.defi ? '<button class="bouton fort" id="versClassement" type="button">Voir le classement</button>' : !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${p.niveau < 10 ? `<button class="bouton" id="monter">Passer au niveau ${p.niveau + 1}</button>` : ""}`
     : s.hote ? `<button class="bouton fort" id="lancer" ${peut && s.cats.length ? "" : "disabled"}>${!s.cats.length ? "Choisissez une catégorie" : peut ? "Lancer une autre manche" : "En attente d'un adversaire"}</button>` : "<p>L'hôte peut lancer une autre manche.</p>";
-  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20 justes`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph, j.cd)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
+  const html = scene(`<h1>${esc(titre)}</h1><p>${esc(sous)}</p>`, p.entraine ? [] : cl.slice(0, foule ? 3 : 4).map((j) => ({ ...j, score: j.s, humeur: seul ? (j.b >= 10 ? "gagne" : "") : j.s === max && max ? "gagne" : "", note: `${j.b}/20`, parti: !present(j) }))) + (foule ? `<div class="cadre"><h2>Classement</h2><ol class="rangs">${cl.map((j) => `<li class="${j.moi ? "moi" : ""}"><span class="r">${rang(j.r)}</span>${pastille(j.av, j.n, j.ph, j.cd)}<b>${esc(j.n)}</b><small>${j.b}/20</small><strong>${j.s}</strong></li>`).join("")}</ol></div>` : "") +
     `<div class="cadre salle">${s?.hote ? `<section>${escalier(s.niveau)}${typeReponse(s.libre)}</section>${mosaique(s.cats)}` : ""}<section class="actions"><div class="rang">${actions}<button class="bouton clair" id="quitter">Menu principal</button></div>
     ${s && !foule ? `<p>Manches gagnées : ${joueurs().map((j) => `${esc(j.n)} ${j.w}`).join(", ")}</p>` : ""}</section>
-    <section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Regles.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span>${q.figs ? `<div class="mini">${q.fig ? `<div>${Figures.enonce(q.fig)}</div>` : ""}<div>${Figures.choix(q.figs[q.bon], q.reponse)}</div></div>` : ""}<strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(q.e.court)}</p></div></li>`; }).join("")}</ol></section></div>`;
+    ${seul ? "" : detail(p, cl)}<section class="actions"><h2>Vos réponses</h2><ol class="recap">${p.qs.map((q, i) => { const r = p.rep[i]?.[0] ?? -1, ok = Regles.juste(q, p.rep[i]); return `<li class="${ok ? "ok" : ""}"><b>${i + 1}</b><div><span>${txt(q.q)}</span>${q.figs ? `<div class="mini">${q.fig ? `<div>${Figures.enonce(q.fig)}</div>` : ""}<div>${Figures.choix(q.figs[q.bon], q.reponse)}</div></div>` : ""}<strong>${txt(q.reponse)}</strong>${ok ? "" : `<span>${r === -1 ? "Vous n'avez pas répondu." : `Votre réponse : ${txt(typeof r === "string" ? r : q.c[r])}`}</span>`}<p>${txt(q.e.court)}</p></div></li>`; }).join("")}</ol></section></div>`;
   if (resultats.h !== p.id + html || !$(".recap")) { resultats.h = p.id + html; vue.innerHTML = html; }
   if (s?.hote) majCats(s.cats);
 }

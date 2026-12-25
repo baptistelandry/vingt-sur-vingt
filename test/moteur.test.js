@@ -68,6 +68,17 @@ test("réponses écrites : tolérance raisonnable", () => {
   assert.ok(M.juste(course, ["nina", 0]) && !M.juste(course, ["nina awa malik", 0]) && !M.juste(course, ["awa", 0]));
   assert.ok(M.juste(q("Où garde-t-on son argent ?", ["a la banque"], ["a la mairie"]), ["banque", 0]));
 });
+test("réponses écrites : symboles et abréviations", () => {
+  const abrege = require("../questions/abreviations.js"), a = (c, q, d, ...faux) => abrege([c, ...faux], q, d);
+  assert.deepEqual(a("Hertz", "Quel est le nom de l'unité qui mesure une fréquence ?", "sci", "Watt"), ["hz"]);
+  assert.deepEqual(a("Hertz", "Quelle unité a pour symbole Hz ?", "sci"), []); // la question donne déjà le symbole
+  assert.deepEqual(a("le tesla", "Quelle est l'unité de l'induction ?", "sci", "la tonne"), []); // même symbole : ambigu
+  assert.deepEqual(a("Mercure", "Quel dieu romain est le messager ?", "myth"), []);
+  assert.ok(a("Mercure", "Quel métal est liquide ?", "sci").includes("hg") && a("CO₂", "Quelle formule ?", "sci").includes("co2") && a("Royaume-Uni", "Quel pays ?", "geo").includes("uk"));
+  let vus = 0;
+  for (let i = 0; i < 1500 && vus < 8; i++) for (const q of M.manche("h" + i, 1 + (i % 6), { libre: true, cats: ["sci"] })) if (/hertz$/i.test(q.reponse) && !/ hz\b/i.test(q.q)) { vus++; for (const x of ["hz", "Hz", "HZ", "hertz"]) assert.ok(M.juste(q, [x, 0]), q.q); assert.ok(!M.juste(q, ["w", 0])); }
+  assert.ok(vus);
+});
 test("réponses écrites : le nom de famille suffit", () => {
   const vus = {};
   for (let i = 0; i < 400; i++) for (const q of M.manche("n" + i, 1 + (i % 10), { libre: true, cats: ["cine", "mus", "sport", "eco", "hist"] })) if (q.libre.ok) vus[q.reponse] = q;
