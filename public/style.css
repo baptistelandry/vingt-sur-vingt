@@ -217,3 +217,5 @@ a.logo{display:flex;align-items:center;text-decoration:none}.sources{max-width:7
 @media(max-width:560px){.fl{--t:45px}.flBarre b{font-size:18px}.flActions .bouton{flex:1 1 40%}.jeux{gap:0}.jeux button{flex:1 1 auto;padding-inline:4px;font-size:14.5px;letter-spacing:-.01em}.enigmes button{padding:14px;gap:12px}}
 .prepare:has(.enigmes)>.panneau{align-self:start}
 .flGrille .bon{background:var(--justePale);color:var(--juste)}.flGrille .bon.mot{background:#d3ebdc}.flGrille .bon.ici{background:#bfe1cc}.flGrille .def .trouve:not(.choisi){background:var(--justePale);color:var(--juste)}
+/* petites grilles : toutes les colonnes tiennent sur un téléphone */
+@media(max-width:560px){.fl.entiere{--t:min(45px,calc((100vw - 24px - var(--n)*1px)/var(--n)))}}

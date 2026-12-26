@@ -1,12 +1,15 @@
 // Mots fléchés : grille à remplir au clavier, avec vérification, lettres dévoilées et reprise plus tard.
 const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, nomVue }) => {
-  const FORCES = [null, ["Force 1", "Petite grille, mots courants, définitions directes."], ["Force 2", "Grille moyenne et vocabulaire plus riche."], ["Force 3", "Grande grille, mots rares et définitions moins évidentes."]];
+  const FORCES = [null, ["Force 1", "Petite grille, mots courants, définitions directes."], ["Force 2", "Grille moyenne et vocabulaire plus riche."], ["Force 3", "Grande grille, mots rares et définitions moins évidentes."], ["9 × 14", "Grille en hauteur, 9 cases sur 14, avec des mots courants."]];
+  const AIDES = 2; // lettres à dévoiler par grille
+  const nomForce = (f) => (f === 4 ? "9 × 14" : `de force ${f}`), resteAide = () => Math.max(0, AIDES - g.aide.length);
+  const texteAide = () => (resteAide() ? `Dévoiler une lettre (${resteAide()})` : "Plus de lettre à dévoiler");
   // flèches : 0 à droite, 1 en bas, 2 à droite puis en bas, 3 en bas puis à droite
   const TRACES = ['<path class="p" d="M4 4l13 6-13 6z"/>', '<path class="p" d="M4 4h12l-6 13z"/>', '<path d="M1 5h10v6"/><path class="p" d="M6 10h10l-5 9z"/>', '<path d="M5 1v10h6"/><path class="p" d="M10 6v10l9-5z"/>'];
   const svg = (s, attr = "") => `<svg viewBox="0 0 20 20" aria-hidden="true" ${attr}>${TRACES[s]}</svg>`;
   let g = null, horloge = 0, ici = 0, sens = 0, enVue = false;
   const etat = () => { const x = lit("fleches", {}); return x && typeof x === "object" ? x : {}; };
-  const force = () => { const f = etat().force; return [1, 2, 3].includes(f) ? f : 1; };
+  const force = () => { const f = etat().force; return [1, 2, 3, 4].includes(f) ? f : 1; };
   const sauve = (o) => garde("fleches", { ...etat(), ...o });
   const enCours = () => { const x = etat().partie; return x && x.g && x.s && !x.fini ? x : null; };
   const temps = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -16,11 +19,11 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     arrete(); enJeu(false); nomVue("fleches");
     const f = force(), c = enCours(), faites = etat().faites || {}, nb = (faites[f] || []).length;
     vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("fleches")}<h1>Mots fléchés</h1><p class="sousTitre">Les définitions sont dans la grille, les flèches disent où écrire. Votre grille est gardée si vous partez.</p>
-      <div class="prepare"><section class="panneau">${segments("Difficulté", "force", [1, 2, 3].map((i) => [i, FORCES[i][0]]), f)}<p class="petit">${FORCES[f][1]}</p>
-        ${c ? `<button class="bouton fort" id="flReprendre" type="button">Reprendre ma grille de force ${c.f}, ${Math.round((posees(c) / lettres(c)) * 100)} % remplie</button>` : ""}
+      <div class="prepare"><section class="panneau">${segments("Difficulté", "force", [1, 2, 3, 4].map((i) => [i, FORCES[i][0]]), f)}<p class="petit">${FORCES[f][1]}</p>
+        ${c ? `<button class="bouton fort" id="flReprendre" type="button">Reprendre ma grille ${nomForce(c.f)}, ${Math.round((posees(c) / lettres(c)) * 100)} % remplie</button>` : ""}
         <button class="bouton ${c ? "" : "fort"}" id="flJour" type="button">Grille du jour</button><button class="bouton ${c ? "clair" : ""}" id="flNouvelle" type="button">Nouvelle grille</button>
-        <p class="petit">${nb ? `Grilles de force ${f} terminées : ${nb}.` : "La grille du jour est la même pour tous et change à minuit."}</p></section>
-      <div class="panneau"><section class="regles"><h2>Lire les flèches</h2><ul class="flLegende">${[["Le mot s'écrit vers la droite."], ["Le mot s'écrit vers le bas."], ["Le mot commence dans la case de droite et descend."], ["Le mot commence dans la case du dessous et va vers la droite."]].map(([t], i) => `<li><svg class="fleche" viewBox="0 0 20 20" aria-hidden="true">${TRACES[i]}</svg><span>${t}</span></li>`).join("")}</ul><p>On écrit sans accents ni espaces. Touchez deux fois une case pour changer de sens. Un mot juste passe en vert tout seul.</p></section></div></div></div>`;
+        <p class="petit">${nb ? `Grilles ${nomForce(f)} terminées : ${nb}.` : "La grille du jour est la même pour tous et change à minuit."}</p></section>
+      <div class="panneau"><section class="regles"><h2>Lire les flèches</h2><ul class="flLegende">${[["Le mot s'écrit vers la droite."], ["Le mot s'écrit vers le bas."], ["Le mot commence dans la case de droite et descend."], ["Le mot commence dans la case du dessous et va vers la droite."]].map(([t], i) => `<li><svg class="fleche" viewBox="0 0 20 20" aria-hidden="true">${TRACES[i]}</svg><span>${t}</span></li>`).join("")}</ul><p>On écrit sans accents ni espaces. Touchez deux fois une case pour changer de sens. Un mot juste passe en vert tout seul. Vous pouvez dévoiler deux lettres par grille.</p></section></div></div></div>`;
   }
   async function ouvre(o) {
     const c = enCours();
@@ -34,7 +37,7 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     g = x; g.cases = {}; g.mots = []; g.de = {}; enVue = true;
     for (const [i, s, d] of g.d) (g.cases[i] ||= []).push(g.mots.push({ ...mot(i, s), s, d, def: i }) - 1);
     g.mots.forEach((m, k) => m.l.forEach((c) => { (g.de[c] ||= {})[m.v] = k; }));
-    nomVue("fleches"); enJeu(true); sens = g.mots[0].v; ici = g.mots[0].l[0]; dessine(); scrollTo(0, 0); choisit(ici, sens);
+    nomVue("fleches"); enJeu(true); sens = g.mots[0].v; ici = g.mots[0].l[0]; dessine(); retient(); scrollTo(0, 0); choisit(ici, sens);
     clearInterval(horloge); horloge = setInterval(() => { if (!g || g.fini || document.hidden) return; g.t++; if ($("#flTemps")) $("#flTemps").textContent = temps(g.t); if (g.t % 5 === 0) retient(); }, 1000);
   }
   // cases d'un mot à partir de sa case de définition ; v : 1 s'il descend
@@ -50,12 +53,12 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     const fl = {}; // flèches dessinées dans la case où commence le mot
     for (const m of g.mots) (fl[m.l[0]] ||= []).push(m);
     const place = (m) => { const deux = g.cases[m.def].length > 1; return m.s === 0 || m.s === 2 ? `left:0;top:${deux ? 14 : 40}%` : "top:0;left:40%"; };
-    vue.innerHTML = `<div class="fl"><div class="flBarre"><b id="flDef" aria-live="polite"></b><time id="flTemps">${temps(g.t)}</time></div>
+    vue.innerHTML = `<div class="fl ${g.l < 10 ? "entiere" : ""}" style="--n:${g.l}"><div class="flBarre"><b id="flDef" aria-live="polite"></b><time id="flTemps">${temps(g.t)}</time></div>
       <div class="flCadre"><div class="flGrille ${g.fini ? "fini" : ""}" style="grid-template-columns:repeat(${g.l},var(--t))">${[...g.g].map((c, i) => c === "#"
         ? `<div class="def">${(g.cases[i] || []).map((k) => `<button type="button" tabindex="-1" data-def="${k}" lang="fr">${esc(g.mots[k].d)}</button>`).join("")}</div>`
         : `<div class="l ${g.aide.includes(i) ? "aide" : ""}" data-case="${i}">${(fl[i] || []).map((m) => svg(m.s, `style="${place(m)}"`)).join("")}<span>${g.s[i]}</span></div>`).join("")}<input id="flSaisie" value=" " autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next"></div></div>
       <div id="flFin"></div>
-      <div class="flActions"><button class="bouton" id="flVerifier" type="button">Vérifier</button><button class="bouton clair" id="flLettre" type="button">Dévoiler une lettre</button><button class="bouton clair" id="flMot" type="button">Dévoiler le mot</button><button class="bouton clair" id="flQuitter" type="button">Quitter la grille</button></div></div>`;
+      <div class="flActions"><button class="bouton" id="flVerifier" type="button">Vérifier</button><button class="bouton clair" id="flLettre" type="button" ${resteAide() ? "" : "disabled"}>${texteAide()}</button><button class="bouton clair" id="flQuitter" type="button">Quitter la grille</button></div></div>`;
     g.mots.filter(juste).forEach(valide); ajuste(); if (g.fini) montreFin();
   }
   // réduit le texte des définitions jusqu'à ce qu'il tienne dans sa case
@@ -102,7 +105,7 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     $(".flGrille").classList.add("fini"); $("#flSaisie").blur(); bip(523, 659, 784, 1047); montreFin();
   }
   function montreFin() {
-    $("#flFin").innerHTML = `<section class="flFin" role="status"><h2>Grille terminée</h2><p>Force ${g.f}, en ${temps(g.t)}${g.aide.length ? `, avec ${g.aide.length} lettre${g.aide.length > 1 ? "s dévoilées" : " dévoilée"}` : ", sans aucune aide"}.</p><div class="rang"><button class="bouton fort" id="flEncore" type="button">Nouvelle grille</button><button class="bouton clair" id="flQuitter2" type="button">Menu principal</button></div></section>`;
+    $("#flFin").innerHTML = `<section class="flFin" role="status"><h2>Grille terminée</h2><p>Grille ${nomForce(g.f)}, en ${temps(g.t)}${g.aide.length ? `, avec ${g.aide.length} lettre${g.aide.length > 1 ? "s dévoilées" : " dévoilée"}` : ", sans aucune aide"}.</p><div class="rang"><button class="bouton fort" id="flEncore" type="button">Nouvelle grille</button><button class="bouton clair" id="flQuitter2" type="button">Menu principal</button></div></section>`;
     document.querySelector(".flActions").hidden = true; $("#flFin").scrollIntoView({ block: "nearest" });
   }
   document.addEventListener("keydown", (x) => {
@@ -128,7 +131,11 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     if (b.dataset.def) { const m = g.mots[+b.dataset.def]; choisit(m.l.find((c) => !g.s[c]) ?? m.l[0], m.v); return true; }
     const f = { ongletFleches: accueil, flJour: () => ouvre({ jour: true }), flNouvelle: () => ouvre({}), flEncore: () => ouvre({ sur: true }), flReprendre: () => demarre(enCours()), flQuitter: accueil, flQuitter2: accueil,
       flVerifier: () => { const l = fautes(); l.forEach((i) => caseDe(i).classList.add("non")); annonce(l.length ? `${l.length} lettre${l.length > 1 ? "s fausses, barrées" : " fausse, barrée"} en rouge.` : "Aucune erreur pour l'instant."); choisit(ici, sens); },
-      flLettre: () => { ecrit(ici, g.g[ici], true); if (g && !g.fini) avance(1); }, flMot: () => { for (const c of actuel().l) if (g && !g.fini) ecrit(c, g.g[c], true); if (g && !g.fini) choisit(ici, sens); } }[b.id];
+      flLettre: () => {
+        if (!resteAide()) return;
+        if (g.s[ici] === g.g[ici]) { annonce("Cette lettre est déjà juste. Choisissez une autre case."); return choisit(ici, sens); }
+        ecrit(ici, g.g[ici], true); b.textContent = texteAide(); b.disabled = !resteAide(); if (!g.fini) avance(1);
+      } }[b.id];
     if (f) f();
     return !!f;
   }

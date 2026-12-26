@@ -137,7 +137,8 @@ test("énigmes : une courte phrase est acceptée, une autre réponse non", () =>
 });
 test("mots fléchés : chaque mot a sa définition et chaque grille est cohérente", () => {
   const G = require("../grilles/fleches.json");
-  for (const f of [1, 2, 3]) for (const g of G[f]) {
+  for (const f of [1, 2, 3, 4]) for (const g of G[f]) {
+    if (f === 4) assert.deepEqual([g.l, g.h], [9, 14]);
     assert.equal(g.g.length, g.l * g.h); const couvertes = new Set();
     for (const [i, s, d] of g.d) {
       assert.equal(g.g[i], "#"); assert.ok(d.length > 1 && d.length <= 40, d); const bas = s === 1 || s === 2; let c = s === 0 || s === 2 ? i + 1 : i + g.l, n = 0; const debut = Math.floor(c / g.l);

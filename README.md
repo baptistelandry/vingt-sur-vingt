@@ -10,7 +10,7 @@ Le mini-bac se joue de deux à dix : une lettre, huit catégories, et le premier
 
 Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Au niveau expert, la moitié des énigmes est fabriquée par le programme, qui vérifie qu'il n'existe qu'une seule solution.
 
-Les mots fléchés se jouent seul, en trois forces, avec une grille du jour. La partie en cours est gardée dans le navigateur.
+Les mots fléchés se jouent seul, en trois forces et un format 9 × 14, avec deux lettres à dévoiler au plus et une grille du jour. La partie en cours est gardée dans le navigateur.
 
 Le défi du jour propose à tous les comptes les mêmes vingt questions, une seule fois. Il est corrigé et chronométré par le serveur, et ses points font le classement de la semaine (du lundi au dimanche, heure de Paris) et les ligues (total sur trente jours). Les autres manches se corrigent dans le navigateur : elles comptent pour la série de jours, la récompense et les face à face entre amis, jamais pour le classement.
 

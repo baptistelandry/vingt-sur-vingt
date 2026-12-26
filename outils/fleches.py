@@ -1,8 +1,8 @@
 # Ajoute les définitions aux grilles fabriquées par fleches.cpp et écrit grilles/fleches.json.
-# Usage : python3 outils/fleches.py <dico.json> <grilles force 1> <grilles force 2> <grilles force 3>
+# Usage : python3 outils/fleches.py <dico.json> <grilles force 1> <grilles force 2> <grilles force 3> <grilles 9 x 14>
 import sys, re, json, random, os, collections
 D = json.load(open(sys.argv[1])); random.seed(7); R = {}
-for f, chemin in enumerate(sys.argv[2:5], 1):
+for f, chemin in enumerate(sys.argv[2:6], 1):
     R[f] = []; vues = set()
     for ligne in open(chemin):
         ligne = ligne.strip()
@@ -28,7 +28,7 @@ for f, chemin in enumerate(sys.argv[2:5], 1):
                 c = [q for q in c if not re.search(r" (de|du|des|dans|à|sur|par|en|pour|avec|quelqu'un)$", q)] or c
                 court = [q for q in c if len(q) <= (22 if len(l) > 1 else 30)] or c
                 if not court: ok = False; break
-                q = court[0] if f == 1 else random.choice(court[:3]) if f == 2 else random.choice(court)
+                q = court[0] if f == 1 else random.choice(court[:3]) if f in (2, 4) else random.choice(court)
                 dit.add(q); d.append([y * W + x, s, q])
         if ok: R[f].append({"l": W, "h": H, "g": "".join(g), "d": d})
 json.dump(R, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "grilles", "fleches.json"), "w"), ensure_ascii=False, separators=(",", ":"))

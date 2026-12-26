@@ -50,7 +50,7 @@ function questions(b) {
 const GRILLES = require("./grilles/fleches.json");
 const jourParis = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date());
 function grille(b) {
-  const f = [1, 2, 3].includes(b.f) ? b.f : 1, l = GRILLES[f];
+  const f = [1, 2, 3, 4].includes(b.f) ? b.f : 1, l = GRILLES[f];
   if (b.jour) { const jour = jourParis(), n = (Math.floor(Date.parse(jour) / 864e5) * 7 + 3) % l.length; return { f, n, jour, ...l[n] }; }
   if (Number.isInteger(b.n) && b.n >= 0 && b.n < l.length) return { f, n: b.n, ...l[b.n] };
   const vues = new Set(Array.isArray(b.vues) ? b.vues.slice(-1000) : []), libres = l.map((_, i) => i).filter((i) => !vues.has(i)), n = (libres.length ? libres : l.map((_, i) => i))[Math.floor(Math.random() * (libres.length || l.length))];

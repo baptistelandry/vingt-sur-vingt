@@ -47,7 +47,13 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       g = await lis(b); assert.ok(mot.every((c) => g.s[c] === g.g[c])); const cases = [...g.g].map((c, i) => [c, i]).filter(([c]) => c !== "#");
       for (const [c, i] of cases) { await b.click(`[data-case="${i}"]`); await b.keyboard.press(c.toLowerCase()); }
       await b.waitForSelector("text=Grille terminée"); await photo(b, "grille-finie", true); await b.click("#flQuitter2"); await b.waitForSelector("text=terminées : 1");
-      await b.click("#flJour"); await b.waitForSelector(".flGrille"); await b.click("#flMot"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
+      await b.click("#flJour"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator("#flMot").count(), 0);
+      // deux lettres dévoilées au plus, même après avoir quitté puis repris la grille
+      const vide = () => b.evaluate(() => { const x = JSON.parse(localStorage.getItem("vsv-fleches")).partie; return x.s.findIndex((l, i) => !l && x.g[i] !== "#"); });
+      await b.click(`[data-case="${await vide()}"]`); await b.click("#flLettre"); await b.click(".flGrille .aide"); await b.click("#flLettre"); assert.match(await b.textContent("#flLettre"), /\(1\)/);
+      await b.click(`[data-case="${await vide()}"]`); await b.click("#flLettre"); assert.ok(await b.isDisabled("#flLettre")); assert.equal(await b.locator(".flGrille .aide").count(), 2);
+      await b.click("#flQuitter"); await b.click("#flReprendre"); assert.ok(await b.isDisabled("#flLettre")); await photo(b, "aide-finie", true); await b.click("#flQuitter");
+      await b.click('[data-force="4"]'); await photo(b, "fleches-mobile", true); await large(b, "accueil 9x14"); b.once("dialog", (d) => d.accept()); await b.click("#flNouvelle"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille > div").count(), 126); await large(b, "grille 9x14"); assert.ok(await b.evaluate(() => { const c = document.querySelector(".flCadre"); return c.scrollWidth <= c.clientWidth; }), "la grille 9 x 14 est coupée"); await b.waitForTimeout(4700); assert.deepEqual(await b.evaluate(trop), []); await photo(b, "grille914", true); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
     },
     async solo() {
       const p = await ouvre("Awa"); await photo(p, "accueil", true);
