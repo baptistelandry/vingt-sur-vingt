@@ -39,7 +39,12 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       // deux lettres au clavier, effacement, puis reprise après rechargement
       await b.keyboard.press("w"); await b.keyboard.press("k"); await b.waitForTimeout(100); let g = await lis(b); assert.equal(g.s.filter(Boolean).length, 2); await b.keyboard.press("Backspace"); await b.waitForTimeout(100); await b.click("#flVerifier"); assert.equal(await b.locator(".flGrille .non").count(), 1); await photo(b, "grille-mobile", true);
       await b.reload(); await b.click("#ongletFleches"); await b.click("#flReprendre"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille .l span:not(:empty)").count(), 1);
-      g = await lis(b); const cases = [...g.g].map((c, i) => [c, i]).filter(([c]) => c !== "#");
+      // un mot juste est validé tout seul, puis verrouillé ; un mot faux ne l'est pas
+      assert.equal(await b.locator(".flGrille .bon").count(), 0); g = await lis(b); const [d0, s0] = g.d[0], bas = s0 === 1 || s0 === 2, mot = []; for (let c = s0 === 0 || s0 === 2 ? d0 + 1 : d0 + g.l; g.g[c] && g.g[c] !== "#" && (bas || !mot.length || c % g.l); c += bas ? g.l : 1) mot.push(c);
+      await b.click('[data-def="0"]'); await b.click(`[data-case="${mot[0]}"]`); if (!(await b.locator(`[data-case="${mot[1]}"].mot`).count())) await b.click(`[data-case="${mot[0]}"]`);
+      for (const c of mot) await b.keyboard.press(g.g[c].toLowerCase());
+      assert.equal(await b.locator(".flGrille .bon").count(), mot.length); await photo(b, "mot-valide", true); await b.keyboard.press("Backspace"); assert.equal(await b.locator(".flGrille .bon").count(), mot.length);
+      g = await lis(b); assert.ok(mot.every((c) => g.s[c] === g.g[c])); const cases = [...g.g].map((c, i) => [c, i]).filter(([c]) => c !== "#");
       for (const [c, i] of cases) { await b.click(`[data-case="${i}"]`); await b.keyboard.press(c.toLowerCase()); }
       await b.waitForSelector("text=Grille terminée"); await photo(b, "grille-finie", true); await b.click("#flQuitter2"); await b.waitForSelector("text=terminées : 1");
       await b.click("#flJour"); await b.waitForSelector(".flGrille"); await b.click("#flMot"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
