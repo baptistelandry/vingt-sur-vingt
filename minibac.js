@@ -4,6 +4,7 @@ const crypto = require("node:crypto"), { COLONNES, MAX, LETTRES, TEMPS, bonneLet
 const MOTS = require("./banque/minibac/mots.json");
 const CONNUS = Object.fromEntries(Object.entries(MOTS).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))]));
 const NC = 8;
+const MEMOIRE = 14; // lettres récentes à éviter
 const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
 const propre = (s) => (typeof s === "string" ? s : "").replace(/[\p{C}]/gu, "").trim();
 const entier = (x, a, b) => Math.min(b, Math.max(a, Math.floor(+x) || a));
@@ -44,9 +45,12 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
   }
 
   /* ---------- déroulement ---------- */
+  // d'abord les lettres qu'aucun joueur n'a eues récemment, dans cette partie ou les précédentes ; sinon les plus anciennes
   function lettre(s) {
-    const reste = ALPHABET.filter((l) => !s.tirees.includes(l)), l = reste[alea(reste.length)];
-    s.tirees.push(l); s.phase = "lettre";
+    const listes = [s.passees, ...la(s).map((j) => j.vues)], age = (l) => Math.min(...listes.map((x) => (x.includes(l) ? x.length - x.lastIndexOf(l) : 99)));
+    const reste = ALPHABET.filter((l) => !s.tirees.includes(l)).sort((a, b) => age(b) - age(a)), neuves = reste.filter((l) => age(l) === 99);
+    const choix = neuves.length ? neuves : reste.slice(0, 3), l = choix[alea(choix.length)];
+    s.tirees.push(l); s.passees = [...s.passees, l].slice(-MEMOIRE); s.phase = "lettre";
     s.manche = { lettre: l, rep: new Map(la(s).map((j) => [j.id, Array(NC).fill("")])), contre: new Map(), prets: new Set(), pauses: new Set(), fini: null };
     minute(s, D.annonce, () => { s.phase = "jeu"; minute(s, s.temps * 1000, () => arrete(s, null)); diffuse(s); });
   }
@@ -126,7 +130,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     if (ws.bac && ws.bac !== s.code) sors(ws);
     clearTimeout(s.fermeture); clearTimeout(j.oubli);
     if (j.ws && j.ws !== ws) j.ws.bac = null;
-    Object.assign(j, { ws, n, av: entier(m.av, 0, 5), ph: typeof m.ph === "string" && /^[\w-]{20}$/.test(m.ph) ? m.ph : "", cd: entier(m.cd, 0, 5) });
+    Object.assign(j, { ws, n, av: entier(m.av, 0, 5), ph: typeof m.ph === "string" && /^[\w-]{20}$/.test(m.ph) ? m.ph : "", cd: entier(m.cd, 0, 5), vues: Array.isArray(m.vues) ? m.vues.slice(-MEMOIRE).filter((l) => ALPHABET.includes(l)) : j.vues || [] });
     ws.bac = s.code; passe(s); diffuse(s);
   }
   const ACTIONS = {
@@ -166,7 +170,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
         if (parties.size >= 500) return erreur(ws, "Trop de parties en cours. Réessayez dans un instant.");
         if (!propre(m.n)) return erreur(ws, "Choisissez d'abord un pseudo.");
         let code; do code = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPRSTUVWXYZ"[crypto.randomInt(23)]).join(""); while (parties.has(code));
-        const s = { code, hote: ws.pair, phase: "attente", lettres: 5, temps: 180, ouverte: true, joueurs: new Map(), faites: [], tirees: [], manche: null, echeance: 0 };
+        const s = { code, hote: ws.pair, phase: "attente", lettres: 5, temps: 180, ouverte: true, joueurs: new Map(), faites: [], tirees: [], passees: [], manche: null, echeance: 0 };
         regle(s, m); parties.set(code, s); return entre(ws, m, s);
       }
       if (m.a === "entre") { const s = parties.get(m.code); return s ? entre(ws, m, s) : erreur(ws, `Aucune partie avec le code ${propre(m.code).slice(0, 5)}.`); }

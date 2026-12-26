@@ -74,3 +74,18 @@ test("mini-bac : la pause arrête le décompte, et « Paugba » vaut « Pogba »
   a.dit("sort"); await pause(1300); assert.notEqual(b.e.phase, "correction"); // celui qui avait mis en pause est parti
   b.dit("sort");
 });
+
+test("mini-bac : les lettres changent d'une partie à l'autre", async () => {
+  const B = creer({ durees: { annonce: 5000, arret: 5, lecture: 50 } });
+  const joueur = (i) => { const j = { pair: "p" + i, readyState: 1, send: () => {}, dit: (a, m) => B.recoit(j, { a, ...m }) }; return j; };
+  for (let k = 0; k < 40; k++) {
+    // le premier joueur a déjà eu cinq lettres ailleurs, le second cinq autres
+    const [a, b] = [joueur("a" + k), joueur("b" + k)], vues = [["A", "B", "C", "D", "E"], ["F", "G", "H", "I", "J"]];
+    a.dit("cree", { n: "A", vues: vues[0] }); const s = [...B.parties.values()].at(-1); b.dit("entre", { code: s.code, n: "B", vues: vues[1] });
+    const suite = []; const joue = () => { a.dit("lancer"); suite.push(s.manche.lettre); clearTimeout(s.minuteur); s.phase = "fin"; s.manche = null; a.dit("encore"); };
+    for (let i = 0; i < 9; i++) joue();
+    assert.equal(new Set(suite).size, 9, suite.join("")); assert.ok(suite.every((l) => !vues.flat().includes(l)), suite.join(""));
+    joue(); assert.ok(suite.at(-1)); a.dit("sort"); b.dit("sort");
+  }
+  const [x, y] = [joueur("x"), joueur("y")]; x.dit("cree", { n: "X", vues: "pirate" }); const s = [...B.parties.values()].at(-1); y.dit("entre", { code: s.code, n: "Y", vues: [1, null, "ZZ"] }); x.dit("lancer"); assert.ok(ALPHABET.includes(s.manche.lettre)); clearTimeout(s.minuteur);
+});

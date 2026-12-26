@@ -2,6 +2,8 @@
 const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJeu, segments, visibilite, identite, rejoindre, nomVue, apresEtat, apresEntree, amis, retour }) => {
   const { COLONNES, MAX, LETTRES, TEMPS, bonneLettre } = ReglesBac;
   let e = null, code = null, ecran = "", fin = 0, envoi = 0, attendu = false, horloge = 0;
+  // lettres eues récemment sur cet appareil : le serveur évite de les retirer
+  const vues = () => (Array.isArray(moi.lettresVues) ? moi.lettresVues : []);
   const dis = (a, m = {}) => Reseau.envoie({ t: "bac", a, ...m });
   const reglages = () => ({ lettres: LETTRES.includes(moi.lettres) ? moi.lettres : 5, temps: TEMPS.includes(moi.temps) ? moi.temps : 180, ouverte: moi.ouverte });
   const choix = (r) => segments("Nombre de lettres", "lettres", LETTRES.map((n) => [n, n]), r.lettres) + segments("Temps maximum par lettre", "temps", TEMPS.map((t) => [t, `${t / 60} min`]), r.temps) + visibilite(r.ouverte);
@@ -22,7 +24,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     if (!moi.n) { $("#erreur").textContent = "Choisissez d'abord un pseudo."; $("#pseudo")?.focus(); return; }
     if (attendu) return;
     attendu = true;
-    try { await Reseau.bac(recoit, () => (code ? { a: "entre", code, ...profil() } : null)); dis(a, { ...m, ...profil() }); }
+    try { await Reseau.bac(recoit, () => (code ? { a: "entre", code, ...profil(), vues: vues() } : null)); dis(a, { ...m, ...profil(), vues: vues() }); }
     catch { attendu = false; annonce("Serveur injoignable. Réessayez dans un instant."); }
   }
   function recoit(m) {
@@ -34,6 +36,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     }
     if (!attendu && m.e?.code !== code) return; // partie déjà quittée
     attendu = false; const avant = e; e = m.e; code = e.code; fin = performance.now() + e.reste;
+    if (e.phase === "lettre" && e.lettre && vues().at(-1) !== e.lettre) { moi.lettresVues = [...vues().filter((l) => l !== e.lettre), e.lettre].slice(-14); garde("moi", moi); }
     affiche(avant); apresEtat();
   }
   function sort() { if (code) dis("sort"); code = null; e = null; ecran = ""; attendu = false; clearInterval(horloge); clearTimeout(envoi); envoi = 0; document.body.classList.remove("bacJeu"); }
