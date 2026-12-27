@@ -89,3 +89,9 @@ test("mini-bac : les lettres changent d'une partie à l'autre", async () => {
   }
   const [x, y] = [joueur("x"), joueur("y")]; x.dit("cree", { n: "X", vues: "pirate" }); const s = [...B.parties.values()].at(-1); y.dit("entre", { code: s.code, n: "Y", vues: [1, null, "ZZ"] }); x.dit("lancer"); assert.ok(ALPHABET.includes(s.manche.lettre)); clearTimeout(s.minuteur);
 });
+
+test("mini-bac : deux célébrités aux noms proches restent différentes", () => {
+  const { NOMS } = require("../minibac.js"), m = (a, b) => { const r = R.identiques("celebrite", a, b, false, NOMS); assert.equal(r, R.identiques("celebrite", b, a, false, NOMS), a + "/" + b); return r; };
+  for (const [a, b] of [["Salah", "Sarah"], ["Mohamed Salah", "Sarah Bernhardt"], ["Marie", "Maria"], ["Simon", "Simone"], ["Manet", "Monet"], ["Martin", "Marvin"], ["Hanks", "Banks"], ["Michael Jackson", "Janet Jackson"], ["Mick Jagger", "Mike Jagger Tyson"], ["Victor Hugo", "Victor Wembanyama"], ["Messi", "Messmer"], ["Adele", "Adil"], ["Salah", "Sarah Connor"], ["Pagba", "Pogba"]]) assert.ok(!m(a, b), `${a} et ${b}`);
+  for (const [a, b] of [["Salah", "salah"], ["Salah", "Mohamed Salah"], ["Mo Salah", "Mohamed Salah"], ["Mohammed Salah", "Mohamed Salah"], ["Paugba", "Pogba"], ["Paul Pogba", "paugba"], ["Mbappe", "Mbapé"], ["Ronaldo", "Ronadlo"], ["Clooney", "George Cloney"], ["De Gaulle", "Charles de Gaule"], ["Hugo", "Victor Hugo"], ["Zidane", "Zinedine Zidanne"], ["Beyonce", "Beyoncé"], ["Jay-Z", "Jay Z"]]) assert.ok(m(a, b), `${a} et ${b}`);
+});

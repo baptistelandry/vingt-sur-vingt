@@ -1,8 +1,14 @@
 // Mini-bac : le serveur tire la lettre, tient le chronomètre, garde les réponses secrètes
 // jusqu'à l'arrêt, puis les corrige. Les parties vivent en mémoire.
-const crypto = require("node:crypto"), { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme } = require("./public/minibac-regles.js");
+const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto"), { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme } = require("./public/minibac-regles.js"), { norme } = require("./public/regles.js");
 const MOTS = require("./banque/minibac/mots.json");
 const CONNUS = Object.fromEntries(Object.entries(MOTS).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))]));
+// noms de personnes réelles, pour ne pas confondre deux célébrités aux noms proches : prénoms, et noms cités dans les questions
+const NOMS = (() => {
+  const prenoms = new Set(MOTS.prenom.map((x) => norme(x))), l = new Set(prenoms);
+  for (const f of ["cine", "mus", "sport", "lit", "art", "hist", "sci"]) for (const m of fs.readFileSync(path.join(__dirname, "banque", f + ".json"), "utf8").matchAll(/(?<![\p{L}'’-])\p{Lu}\p{Ll}+(?:[ -]\p{Lu}[\p{L}'’]+){1,3}/gu)) { const t = norme(m[0]).split(" "); if (prenoms.has(t[0])) t.forEach((x) => x.length > 2 && l.add(x)); }
+  return l;
+})();
 const NC = 8;
 const MEMOIRE = 14; // lettres récentes à éviter
 const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
@@ -31,7 +37,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
         return { id, v, e, contre };
       });
       const bons = l.filter((x) => x.e === "connu" || x.e === "libre");
-      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && identiques(col, x.v, y.v, x.e === "connu" && y.e === "connu")) ? 1 : 2 });
+      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && identiques(col, x.v, y.v, x.e === "connu" && y.e === "connu", NOMS)) ? 1 : 2 });
     });
     return out;
   }
@@ -182,4 +188,4 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     ferme: (ws) => ws.bac && sors(ws, true),
   };
 }
-module.exports = { creer, ALPHABET };
+module.exports = { creer, ALPHABET, NOMS };

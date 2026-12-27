@@ -29,13 +29,28 @@ const ReglesBac = (() => {
   }
   // deux réponses identiques : sans tenir compte des accents, majuscules, pluriels, féminins et fautes.
   // « surs » : les deux mots sont au dictionnaire, donc deux mots proches sont bien différents (poire, poivre)
-  function identiques(col, a, b, surs) {
+  // pour une célébrité, « connus » contient les noms réels : deux noms réels différents ne sont pas une faute
+  const AUCUN = new Set();
+  function memeNom(m, n, connus) {
+    if (m === n) return true;
+    if ((connus.has(m) && connus.has(n)) || Math.min(m.length, n.length) < 4 || /\d/.test(m + n)) return false;
+    if (son(m) === son(n)) return true;
+    // une seule faute : lettre oubliée ou en trop, voyelle changée ou deux lettres inversées ; une consonne changée fait un autre nom
+    if (m[0] !== n[0] || Math.min(m.length, n.length) < 6) return false; // noms courts : « Manet » et « Monet »
+    if (m.length !== n.length) return distance(m, n) === 1;
+    const d = [...m].flatMap((x, i) => (x === n[i] ? [] : [i]));
+    return d.length === 1 ? /[aeiouy]/.test(m[d[0]]) && /[aeiouy]/.test(n[d[0]]) : d.length === 2 && d[1] === d[0] + 1 && m[d[0]] === n[d[1]] && m[d[1]] === n[d[0]];
+  }
+  function identiques(col, a, b, surs, connus = AUCUN) {
     const u = forme(col, a), v = forme(col, b);
-    if (u === v || (!surs && col !== "celebrite" && ressemble(u, v))) return true;
+    if (u === v && col !== "celebrite" || (!surs && col !== "celebrite" && ressemble(u, v))) return true;
     if (col !== "celebrite") return false;
     // « Hugo » et « Victor Hugo »
     const x = norme(a).split(" "), y = norme(b).split(" "), [p, g] = x.length < y.length ? [x, y] : [y, x];
-    return ressemble(u, v) || p.every((m) => g.some((n) => ressemble(m, n)));
+    if (x.join("") === y.join("")) return true;
+    // même nom de famille : le prénom peut être abrégé ou écrit autrement (« Mo », « Mohammed » et « Mohamed Salah »)
+    const famille = p.length > 1 && memeNom(p.at(-1), g.at(-1), connus);
+    return p.every((m) => g.some((n) => memeNom(m, n, connus) || (famille && ((m.length > 1 && n.startsWith(m)) || (n.length > 1 && m.startsWith(n)) || son(m) === son(n)))));
   }
   return { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme };
 })();
