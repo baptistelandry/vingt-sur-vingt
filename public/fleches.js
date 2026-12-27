@@ -1,6 +1,6 @@
 // Mots fléchés : grille à remplir au clavier, avec vérification, lettres dévoilées et reprise plus tard.
 const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, nomVue }) => {
-  const FORCES = [null, ["Force 1", "Petite grille, mots courants, définitions directes."], ["Force 2", "Grille moyenne et vocabulaire plus riche."], ["Force 3", "Grande grille, mots rares et définitions moins évidentes."], ["9 × 14", "Grille en hauteur, 9 cases sur 14, avec des mots courants."], ["14 × 9", "Grille en largeur, 14 cases sur 9, avec des mots courants."], ["100 × 50", "Grille géante : 5 000 cases et plus de 2 000 mots, à remplir sur plusieurs jours. Elle est gardée à part de vos autres grilles."]];
+  const FORCES = [null, ["Force 1", "Petite grille, mots courants, définitions directes."], ["Force 2", "Grille moyenne et vocabulaire plus riche."], ["Force 3", "Grande grille, mots rares et définitions moins évidentes."], ["9 × 14", ""] /* retirée : le nom sert encore aux grilles commencées avant */, ["14 × 9", "Grille en largeur, 14 cases sur 9, avec des mots courants."], ["100 × 50", "Grille géante : 5 000 cases et plus de 2 000 mots, à remplir sur plusieurs jours. Elle est gardée à part de vos autres grilles."]];
   const AIDES = 2; // lettres à dévoiler par grille
   const nomForce = (f) => (f > 3 ? FORCES[f][0] : `de force ${f}`), resteAide = () => Math.max(0, AIDES - g.aide.length);
   const texteAide = () => (resteAide() ? `Dévoiler une lettre (${resteAide()})` : "Plus de lettre à dévoiler");
@@ -9,7 +9,7 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
   const svg = (s, attr = "") => `<svg viewBox="0 0 20 20" aria-hidden="true" ${attr}>${TRACES[s]}</svg>`;
   let g = null, horloge = 0, ici = 0, sens = 0, enVue = false;
   const etat = () => { const x = lit("fleches", {}); return x && typeof x === "object" ? x : {}; };
-  const force = () => { const f = etat().force; return [1, 2, 3, 4, 5, 6].includes(f) ? f : 1; };
+  const force = () => { const f = etat().force; return [1, 2, 3, 5, 6].includes(f) ? f : 1; };
   const sauve = (o) => garde("fleches", { ...etat(), ...o });
   // la grille géante a sa propre sauvegarde : une petite grille ne l'efface pas
   const GEANTE = 6, place = (f) => (f === GEANTE ? "flechesGeante" : "flechesPartie");
@@ -21,7 +21,7 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     arrete(); enJeu(false); nomVue("fleches");
     const f = force(), c = enCours(f === GEANTE), faites = etat().faites || {}, nb = (faites[f] || []).length;
     vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("fleches")}<h1>Mots fléchés</h1><p class="sousTitre">Les définitions sont dans la grille, les flèches disent où écrire. Votre grille est gardée si vous partez.</p>
-      <div class="prepare"><section class="panneau">${segments("Difficulté", "force", [1, 2, 3, 4, 5, 6].map((i) => [i, FORCES[i][0]]), f, "grille")}<p class="petit">${FORCES[f][1]}</p>
+      <div class="prepare"><section class="panneau">${segments("Difficulté", "force", [1, 2, 3, 5, 6].map((i) => [i, FORCES[i][0]]), f, "grille")}<p class="petit">${FORCES[f][1]}</p>
         ${c ? `<button class="bouton fort" id="flReprendre" type="button">Reprendre ma grille ${nomForce(c.f)}, ${Math.floor((posees(c) / lettres(c)) * 100)} % remplie</button>` : ""}
         ${f === GEANTE ? "" : `<button class="bouton ${c ? "" : "fort"}" id="flJour" type="button">Grille du jour</button>`}<button class="bouton ${c ? "clair" : f === GEANTE ? "fort" : ""}" id="flNouvelle" type="button">Nouvelle grille</button>
         <p class="petit">${nb ? `Grilles ${nomForce(f)} terminées : ${nb}.` : f === GEANTE ? "Plus confortable sur un ordinateur ou une tablette." : "La grille du jour est la même pour tous et change à minuit."}</p></section>
