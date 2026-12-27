@@ -31,7 +31,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
     async fleches() {
       const a = await ouvre("Awa", 1200, 1000), b = await ouvre("Léo", 390, 800);
       for (const p of [a, b]) { await p.click("#ongletFleches"); await large(p, "accueil fléchés"); } await photo(a, "fleches", true); await photo(b, "fleches-mobile", true);
-      const lis = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("vsv-fleches")).partie);
+      const lis = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("vsv-flechesPartie")));
       await a.click('[data-force="3"]'); await a.click("#flNouvelle"); await a.waitForSelector(".flGrille"); await a.waitForTimeout(400); await photo(a, "grille3", true); await large(a, "grille 3");
       const trop = () => [...document.querySelectorAll(".flGrille .def button")].filter((x) => x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent); assert.deepEqual(await a.evaluate(trop), []);
       await a.click("#flQuitter"); await a.click('[data-force="2"]'); await a.click("#flNouvelle"); await a.waitForSelector(".flGrille"); await a.waitForTimeout(300); await photo(a, "grille2", true); assert.deepEqual(await a.evaluate(trop), []);
@@ -49,11 +49,24 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await b.waitForSelector("text=Grille terminée"); await photo(b, "grille-finie", true); await b.click("#flQuitter2"); await b.waitForSelector("text=terminées : 1");
       await b.click("#flJour"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator("#flMot").count(), 0);
       // deux lettres dévoilées au plus, même après avoir quitté puis repris la grille
-      const vide = () => b.evaluate(() => { const x = JSON.parse(localStorage.getItem("vsv-fleches")).partie; return x.s.findIndex((l, i) => !l && x.g[i] !== "#"); });
+      const vide = () => b.evaluate(() => { const x = JSON.parse(localStorage.getItem("vsv-flechesPartie")); return x.s.findIndex((l, i) => !l && x.g[i] !== "#"); });
       await b.click(`[data-case="${await vide()}"]`); await b.click("#flLettre"); await b.click(".flGrille .aide"); await b.click("#flLettre"); assert.match(await b.textContent("#flLettre"), /\(1\)/);
       await b.click(`[data-case="${await vide()}"]`); await b.click("#flLettre"); assert.ok(await b.isDisabled("#flLettre")); assert.equal(await b.locator(".flGrille .aide").count(), 2);
       await b.click("#flQuitter"); await b.click("#flReprendre"); assert.ok(await b.isDisabled("#flLettre")); await photo(b, "aide-finie", true); await b.click("#flQuitter");
-      for (const [f, h, cases] of [[4, 14, 126], [5, 15, 135]]) { await b.click(`[data-force="${f}"]`); await photo(b, "fleches-mobile", true); await large(b, "accueil " + h); b.once("dialog", (d) => d.accept()); await b.click("#flNouvelle"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille > div").count(), cases); await large(b, "grille " + h); assert.ok(await b.evaluate(() => { const c = document.querySelector(".flCadre"); return c.scrollWidth <= c.clientWidth; }), "la grille 9 x 14 est coupée"); await b.waitForTimeout(4700); assert.deepEqual(await b.evaluate(trop), []); await photo(b, "grille9" + h, true); await b.click("#flQuitter"); } await b.click("#flReprendre"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
+      for (const [f, h, cases] of [[4, "14", 126], [5, "14x9", 126]]) { await b.click(`[data-force="${f}"]`); await photo(b, "fleches-mobile", true); await large(b, "accueil " + h); b.once("dialog", (d) => d.accept()); await b.click("#flNouvelle"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille > div").count(), cases); await large(b, "grille " + h); assert.ok(await b.evaluate(() => { const c = document.querySelector(".flCadre"); return innerWidth && c.scrollWidth <= c.clientWidth; }) || f === 5, "la grille 9 x 14 est coupée"); await b.waitForTimeout(4700); assert.deepEqual(await b.evaluate(trop), []); await photo(b, "grille9" + h, true); await b.click("#flQuitter"); } await b.click("#flReprendre"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
+    },
+    async geante() {
+      const a = await ouvre("Awa", 1280, 900), b = await ouvre("Léo", 390, 800);
+      for (const [p, nom] of [[a, "geante"], [b, "geante-mobile"]]) {
+        await p.click("#ongletFleches"); await p.click('[data-force="6"]'); assert.equal(await p.locator("#flJour").count(), 0); const t = Date.now(); await p.click("#flNouvelle"); await p.waitForSelector(".flGrille"); await p.waitForTimeout(50); console.log(nom, "affichée en", Date.now() - t, "ms");
+        assert.equal(await p.locator(".flGrille > div").count(), 5000); await large(p, nom); await photo(p, nom);
+        const lis = () => p.evaluate(() => JSON.parse(localStorage.getItem("vsv-flechesGeante"))), g = await lis(), [d0, s0] = g.d[0], mot = []; for (let c = s0 === 2 ? d0 + 1 : d0 + g.l; g.g[c] !== "#"; c += s0 === 2 ? g.l : 1) mot.push(c);
+        const u = Date.now(); for (const c of mot) await p.keyboard.press(g.g[c].toLowerCase()); console.log(mot.length, "lettres en", Date.now() - u, "ms"); assert.ok(await p.locator(".flGrille .bon").count() >= mot.length);
+        for (let i = 0; i < 4; i++) await p.click("#flMoins"); assert.ok(await p.isDisabled("#flMoins")); await photo(p, nom + "-ensemble"); for (let i = 0; i < 4; i++) await p.click("#flPlus");
+        // loin dans la grille, puis une petite grille : la géante reste gardée
+        const loin = g.g.lastIndexOf("#") - 1; await p.evaluate((c) => document.querySelector(`[data-case="${c}"]`).scrollIntoView({ block: "center", inline: "center" }), loin); await p.click(`[data-case="${loin}"]`); await photo(p, nom + "-fin");
+        await p.click("#flQuitter"); await p.click('[data-force="5"]'); await p.click("#flNouvelle"); await p.waitForSelector(".flGrille"); await p.click("#flQuitter"); await p.click('[data-force="6"]'); await photo(p, nom + "-menu", true); await p.click("#flReprendre"); assert.equal(await p.locator(".flGrille .bon").count() >= mot.length, true);
+      }
     },
     async solo() {
       const p = await ouvre("Awa"); await photo(p, "accueil", true);

@@ -10,7 +10,7 @@ Le mini-bac se joue de deux à dix : une lettre, huit catégories, et le premier
 
 Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Au niveau expert, la moitié des énigmes est fabriquée par le programme, qui vérifie qu'il n'existe qu'une seule solution.
 
-Les mots fléchés se jouent seul, en trois forces et deux formats en hauteur (9 × 14 et 9 × 15), avec deux lettres à dévoiler au plus et une grille du jour. La partie en cours est gardée dans le navigateur.
+Les mots fléchés se jouent seul, en trois forces et trois autres formats (9 × 14, 14 × 9 et une géante de 100 × 50), avec deux lettres à dévoiler au plus et une grille du jour. La partie en cours est gardée dans le navigateur.
 
 Le défi du jour propose à tous les comptes les mêmes vingt questions, une seule fois. Il est corrigé et chronométré par le serveur, et ses points font le classement de la semaine (du lundi au dimanche, heure de Paris) et les ligues (total sur trente jours). Les autres manches se corrigent dans le navigateur : elles comptent pour la série de jours, la récompense et les face à face entre amis, jamais pour le classement.
 
@@ -52,7 +52,7 @@ Le serveur fabrique les manches et envoie seulement vingt questions à la fois. 
 ## Autres fichiers
 
 - `questions/enigmes.js` : énigmes écrites à la main et générateurs d'énigmes logiques.
-- `public/fleches.js` et `grilles/fleches.json` : mots fléchés. Les grilles sont construites par `outils/fleches-dico.py` (définitions), `outils/fleches.cpp` (remplissage) et `outils/fleches.py` (assemblage).
+- `public/fleches.js` et `grilles/fleches.json` : mots fléchés. Les grilles sont construites par `outils/fleches-dico.py` (définitions), `outils/fleches.cpp` et `outils/fleches-geante.cpp` (remplissage) et `outils/fleches.py` (assemblage).
 - `minibac.js`, `public/minibac.js` et `public/minibac-regles.js` : mini-bac, arbitré par le serveur. Les mots reconnus sont dans `banque/minibac/`, construits par `outils/minibac.py`.
 - `saison.js` : défi du jour, classement, ligues, série de jours, récompenses et face à face.
 - `public/regles.js` : catégories, correction et points, communs au navigateur et au serveur.

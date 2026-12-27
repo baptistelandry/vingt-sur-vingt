@@ -1,8 +1,8 @@
 # Ajoute les définitions aux grilles fabriquées par fleches.cpp et écrit grilles/fleches.json.
-# Usage : python3 outils/fleches.py <dico.json> <grilles force 1> <grilles force 2> <grilles force 3> <grilles 9 x 14> <grilles 9 x 15>
+# Usage : python3 outils/fleches.py <dico.json> <grilles force 1> <grilles force 2> <grilles force 3> <grilles 9 x 14> <grilles 14 x 9> <grilles 100 x 50>
 import sys, re, json, random, os, collections
 D = json.load(open(sys.argv[1])); random.seed(7); R = {}
-for f, chemin in enumerate(sys.argv[2:7], 1):
+for f, chemin in enumerate(sys.argv[2:8], 1):
     R[f] = []; vues = set()
     for ligne in open(chemin):
         ligne = ligne.strip()
@@ -15,6 +15,8 @@ for f, chemin in enumerate(sys.argv[2:7], 1):
         for y in range(H):
             for x in range(W):
                 if g[y][x] == "#": continue
+                lettre = lambda b, a: 0 <= b < H and 0 <= a < W and g[b][a] != "#"
+                if not (lettre(y, x - 1) or lettre(y, x + 1) or lettre(y - 1, x) or lettre(y + 1, x)): ok = False # case isolée
                 # 0 : à droite, 1 : en bas, 2 : à droite puis en bas, 3 : en bas puis à droite
                 if (x == 0 or g[y][x - 1] == "#") and len(mot(y, x, 0)) > 1: cases[(y, x - 1) if x else (y - 1, 0)].append((0 if x else 3, mot(y, x, 0)))
                 if (y == 0 or g[y - 1][x] == "#") and len(mot(y, x, 1)) > 1: cases[(y - 1, x) if y else (0, x - 1)].append((1 if y else 2, mot(y, x, 1)))
@@ -23,7 +25,7 @@ for f, chemin in enumerate(sys.argv[2:7], 1):
             if g[y][x] != "#" or len(l) > 2: ok = False
             for s, m in sorted(l, key=lambda t: {2: 0, 0: 1, 3: 3, 1: 2}[t[0]]):
                 c = [re.sub(r"\s+", " ", q).replace(" ,", ",").strip() for q in D[m][2]]
-                c = [q for q in c if q not in dit]
+                c = [q for q in c if q not in dit] or (c if f == 6 else []) # géante : un mot court peut revenir
                 # une définition qui reste en suspens (« Se moquer de ») ne sert qu'à défaut d'autre
                 c = [q for q in c if not re.search(r" (de|du|des|dans|à|sur|par|en|pour|avec|quelqu'un)$", q)] or c
                 court = [q for q in c if len(q) <= (22 if len(l) > 1 else 30)] or c
