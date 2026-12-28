@@ -7,7 +7,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
   const dis = (a, m = {}) => Reseau.envoie({ t: "bac", a, ...m });
   const reglages = () => ({ lettres: LETTRES.includes(moi.lettres) ? moi.lettres : 5, temps: TEMPS.includes(moi.temps) ? moi.temps : 180, ouverte: moi.ouverte });
   const choix = (r) => segments("Nombre de lettres", "lettres", LETTRES.map((n) => [n, n]), r.lettres) + segments("Temps maximum par lettre", "temps", TEMPS.map((t) => [t, `${t / 60} min`]), r.temps) + visibilite(r.ouverte);
-  const regles = `<section class="regles"><h2>Comment jouer</h2><p>Une lettre est tirée. Trouvez un mot qui commence par cette lettre dans chacune des huit catégories.</p><p>Dès qu'un joueur a tout rempli, le jeu s'arrête pour tous et les réponses s'affichent.</p>
+  const regles = `<section class="regles"><h2>Comment jouer</h2><p>Une lettre est tirée. Trouvez un mot qui commence par cette lettre dans chacune des neuf catégories.</p><p>Dès qu'un joueur a tout rempli, le jeu s'arrête pour tous et les réponses s'affichent.</p>
     <p><b>Catégories :</b> ${COLONNES.map(([, t]) => t.toLowerCase()).join(", ")}.</p>
     <ul class="liste"><li><span>Réponse juste que personne d'autre n'a donnée</span><b>2 points</b></li><li><span>Même réponse qu'un autre joueur, même mal écrite</span><b>1 point</b></li><li><span>Réponse fausse ou vide</span><b>0 point</b></li></ul></section>`;
   const moiJ = () => e.js.find((j) => j.id === e.moi), nom = (id) => e.js.find((j) => j.id === id)?.n || "Un joueur";
@@ -15,7 +15,7 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
 
   function accueil(erreur = "") {
     enJeu(false); nomVue("bac");
-    vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("bac")}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, huit catégories, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
+    vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("bac")}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, neuf catégories, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
       <div class="prepare"><section class="panneau">${identite()}${choix(reglages())}<button class="bouton fort" id="bacCreer" type="button">Créer une partie</button><p class="erreur" id="erreur" role="alert">${esc(erreur)}</p></section><div class="panneau">${regles}</div></div></div>
       <div class="cadre deux">${rejoindre}<section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section></div>`;
     apresEntree();

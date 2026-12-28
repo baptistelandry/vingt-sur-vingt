@@ -1,7 +1,7 @@
 // Règles du mini-bac communes au navigateur et au serveur.
 const ReglesBac = (() => {
   const { norme, distance } = typeof module !== "undefined" ? require("./regles.js") : Regles;
-  const COLONNES = [["prenom", "Prénom"], ["lieu", "Pays ou ville"], ["fruit", "Fruit ou légume"], ["metier", "Métier"], ["sport", "Sport"], ["celebrite", "Célébrité"], ["marque", "Marque"], ["anatomie", "Anatomie"]];
+  const COLONNES = [["prenom", "Prénom"], ["lieu", "Pays ou ville"], ["fruit", "Fruit ou légume"], ["metier", "Métier"], ["sport", "Sport"], ["celebrite", "Célébrité"], ["marque", "Marque"], ["anatomie", "Anatomie"], ["animal", "Animal"]];
   const MAX = 10, LETTRES = [3, 5, 8, 10], TEMPS = [120, 180, 300];
   const brut = (v) => norme("x " + v).slice(2); // avec l'article : « La Rochelle »
   // la réponse commence-t-elle par la bonne lettre ? L'article compte seulement pour les noms propres,
@@ -17,6 +17,7 @@ const ReglesBac = (() => {
     let n = norme(v); n = MEMES[n] || n;
     n = n.replace(/ /g, "");
     if (col === "metier") n = n.replace(/euse$/, "eur").replace(/trice$/, "teur").replace(/ere$/, "er").replace(/ienne$/, "ien");
+    if (col === "animal") n = n.replace(/([ei]?)onne$/, "$1on").replace(/ienne$/, "ien").replace(/chatte$/, "chat"); // lionne et lion
     return col === "prenom" || col === "lieu" || n.length < 4 ? n : n.replace(/[sx]$/, "");
   }
   // écrit comme ça se prononce : « Paugba » et « Pogba » donnent la même chose

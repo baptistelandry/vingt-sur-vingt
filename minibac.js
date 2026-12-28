@@ -9,7 +9,7 @@ const NOMS = (() => {
   for (const f of ["cine", "mus", "sport", "lit", "art", "hist", "sci"]) for (const m of fs.readFileSync(path.join(__dirname, "banque", f + ".json"), "utf8").matchAll(/(?<![\p{L}'’-])\p{Lu}\p{Ll}+(?:[ -]\p{Lu}[\p{L}'’]+){1,3}/gu)) { const t = norme(m[0]).split(" "); if (prenoms.has(t[0])) t.forEach((x) => x.length > 2 && l.add(x)); }
   return l;
 })();
-const NC = 8;
+const NC = COLONNES.length;
 const MEMOIRE = 14; // lettres récentes à éviter
 const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
 const propre = (s) => (typeof s === "string" ? s : "").replace(/[\p{C}]/gu, "").trim();

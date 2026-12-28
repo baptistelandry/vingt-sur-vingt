@@ -6,7 +6,7 @@ Chaque réponse est suivie d'une courte explication. Le mode entraînement, sans
 
 Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question s'affiche, puis perd environ 6 points par seconde (question de 20 secondes), jusqu'à 10 à la fin du temps.
 
-Le mini-bac se joue de deux à dix : une lettre, huit catégories, et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots du dictionnaire sont acceptés d'office ; les autres comptent, sauf si plus de la moitié des autres joueurs les contestent.
+Le mini-bac se joue de deux à dix : une lettre, neuf catégories, et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots du dictionnaire sont acceptés d'office ; les autres comptent, sauf si plus de la moitié des autres joueurs les contestent.
 
 Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Au niveau expert, la moitié des énigmes est fabriquée par le programme, qui vérifie qu'il n'existe qu'une seule solution.
 

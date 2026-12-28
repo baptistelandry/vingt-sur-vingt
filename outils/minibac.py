@@ -12,8 +12,9 @@ DEBUT = {
  "fruit": r"(petit |gros |grand )?(fruit|legume|agrume|tubercule comestible|bulbe comestible|racine comestible|graine comestible|(variete|sorte|cultivar) (de |d.)(petite? |grosse? )?(pomme|poire|prune|cerise|chou|courge|melon|orange|citron|raisin|salade|laitue|haricot|pois|navet|carotte|oignon|tomate|peche|abricot|figue|fraise|banane|radis|champignon|fruit|legume)|plante (potagere|legumiere|maraichere))\b",
  "sport": r"(sport|art martial|discipline (sportive|olympique|athletique)|jeu (de ballon|sportif)|epreuve (sportive|d.athletisme)|activite sportive|danse)\b",
  "anatomie": r"(os|muscle|organe|partie (du|de la|de l.|d.un) ?(corps|tete|visage|jambe|bras|main|pied|oeil|oreille|bouche|cou)|articulation|glande|nerf|artere|veine|tendon|ligament|cartilage|vertebre|doigt|orteil|viscere)\b",
+ "animal": r"((tres |assez )?(petit|grand|gros|grande|petite|grosse|jeune|bel|beau) )?((espece|genre|race|variete|sorte|nom vernaculaire|nom vulgaire|nom courant|famille) (de |d.)?(certains? |plusieurs )?(la |l.)?((petite?s?|grande?s?|gros) )?)?(mammiferes?|oiseaux?|poissons?|insectes?|reptiles?|amphibiens?|batraciens?|crustaces?|mollusques?|arachnides?|araignees?|serpents?|singes?|rongeurs?|carnivores?|felins?|canides?|cetaces?|papillons?|coleopteres?|coquillages?|animal|animaux|primates?|marsupiaux?|marsupial|antilopes?|cervides?|chiens?|chats?|chevaux|cheval|rapaces?|passereaux?|passereau|palmipedes?|echassiers?|lezards?|tortues?|grenouilles?|requins?|vache|taureau|mouton|brebis|chevre|canards?|dinosaures?|ruminants?|bovin|bovides?|equides?|gasteropodes?|cephalopodes?|perroquets?|mouches?|fourmis?|chauve-souris|ours|baleines?|dauphins?|phoques?|femelle d|male d|petit de la|petit du|femelle adulte)\b",
 }
-DOMAINE = {"anatomie": r"anatomie$", "sport": r"(sport|athletisme|gymnastique|arts martiaux)", "fruit": r"(fruit|legume)", "metier": r"metier"}
+DOMAINE = {"animal": r"(zoologie|ornithologie|ichtyologie|entomologie|mammifere|oiseau|poisson|insecte|anima|reptile|elevage)", "anatomie": r"anatomie$", "sport": r"(sport|athletisme|gymnastique|arts martiaux)", "fruit": r"(fruit|legume)", "metier": r"metier"}
 for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
     for w in json.load(open(f, encoding="utf8"))["e"]:
         for l in w["l"]:
@@ -23,7 +24,8 @@ for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
                 for c in DEBUT:
                     # sens principal, ou sens suivant si le domaine le confirme
                     sur = c in DOMAINE and any(re.match(DOMAINE[c], x) for x in r)
-                    if re.match(DEBUT[c], d) and (rang == 0 or sur) and (c != "anatomie" or sur) and not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d): L[c].add(w["m"])
+                    if c == "animal" and (w["m"][0].isupper() or re.match("anima|besti|bete", nu(w["m"]))): continue
+                    if re.match(DEBUT[c], d) and (rang == 0 or sur) and (c != "anatomie" or sur) and (c == "animal" or not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d)): L[c].add(w["m"])
             if w["m"] in L["metier"]:  # féminins des métiers
                 L["metier"].update(x[0] for x in l.get("f", []) if len(x) > 1 and "féminin" in x[1] and latin(x[0]))
 
