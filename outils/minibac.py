@@ -5,6 +5,7 @@ MJ, PAYS, GEO, FAKER = sys.argv[1:5]
 nu = lambda s: "".join(c for c in unicodedata.normalize("NFD", s.lower().replace("œ", "oe").replace("æ", "ae")) if unicodedata.category(c) != "Mn")
 latin = lambda s: 2 <= len(s) <= 28 and all(c in " -'’." or "LATIN" in unicodedata.name(c, "") for c in s)
 L = collections.defaultdict(set)
+VRAIS = set() # noms communs français : deux vrais mots ne sont jamais la faute l'un de l'autre
 
 # ---------- Wiktionnaire : le sens principal et le domaine disent la catégorie ----------
 DEBUT = {
@@ -19,6 +20,7 @@ for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
     for w in json.load(open(f, encoding="utf8"))["e"]:
         for l in w["l"]:
             if not l["n"].startswith("noun") or not latin(w["m"]): continue
+            if re.fullmatch("[a-z]{4,}", nu(w["m"])) and w["m"][0].islower(): VRAIS.add(nu(w["m"]))
             for rang, s in enumerate(l.get("s", [])[:3]):
                 d, r = nu(s["d"]), [nu(x) for x in s.get("r", [])]
                 for c in DEBUT:
@@ -80,4 +82,5 @@ R = trie(L, os.path.join(os.path.dirname(__file__), "minibac-tri.txt"))
 d = os.path.join(os.path.dirname(__file__), "..", "banque", "minibac"); os.makedirs(d, exist_ok=True)
 json.dump({c: sorted({x.lower() for x in l}) for c, l in sorted(L.items())}, open(d + "/mots.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 json.dump({c: sorted(l) for c, l in sorted(R.items())}, open(d + "/refus.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+open(d + "/vrais.txt", "w").write("\n".join(sorted(VRAIS)))
 for c, l in L.items(): print(c, len(l))

@@ -111,3 +111,10 @@ test("mini-bac : les mots hors sujet sont refusés d'office, les vrais restent a
   assert.deepEqual([2, 4, 8].map((c) => [a.e.rep.h0[c].e, a.e.rep.h0[c].p]), Array(3).fill(["hors", 0])); assert.equal(a.e.rep.h1[8].p, 2);
   a.dit("conteste", { id: "h1", c: 8 }); await pause(60); assert.deepEqual([a.e.rep.h1[8].e, a.e.rep.h1[8].p], ["refus", 0]); a.dit("sort"); b.dit("sort");
 });
+
+test("mini-bac : deux vrais mots différents ne sont jamais confondus, une faute reste reconnue", async () => {
+  const { memes } = require("../minibac.js");
+  for (const [c, a, b] of [["metier", "Chasseur", "Chanteur"], ["metier", "Coursier", "Courtier"], ["metier", "Coursier", "couturier"], ["metier", "chasseur", "chausseur"], ["metier", "danseur", "chanteur"], ["animal", "poule", "poulpe"], ["animal", "mouche", "mouette"], ["sport", "voile", "volley"]]) assert.ok(!memes(c, a, b) && !memes(c, b, a), a + "/" + b);
+  for (const [c, a, b] of [["metier", "chaseur", "Chasseur"], ["metier", "chanteuse", "chanteur"], ["metier", "électrisien", "Électricien"], ["metier", "plombié", "plombier"], ["animal", "elefant", "éléphant"], ["fruit", "bananne", "banane"]]) assert.ok(memes(c, a, b) && memes(c, b, a), a + "/" + b);
+  assert.ok(require("../banque/minibac/refus.json").sport.includes("vélo") && MOTS.sport.includes("cyclisme"));
+});

@@ -12,7 +12,7 @@ const ReglesBac = (() => {
     if (col === "celebrite") return brut(v).split(" ").some((m) => m[0] === l);
     return n[0] === l || ((col === "lieu" || col === "marque") && brut(v)[0] === l);
   }
-  const MEMES = { "usa": "etats unis", "etats unis d amerique": "etats unis", "uk": "royaume uni", "hollande": "pays bas", "foot": "football", "basketball": "basket", "basket ball": "basket", "volley ball": "volley", "volleyball": "volley", "hand": "handball", "hand ball": "handball", "tennis de table": "ping pong", "base ball": "baseball", "velo": "cyclisme" };
+  const MEMES = { "usa": "etats unis", "etats unis d amerique": "etats unis", "uk": "royaume uni", "hollande": "pays bas", "foot": "football", "basketball": "basket", "basket ball": "basket", "volley ball": "volley", "volleyball": "volley", "hand": "handball", "hand ball": "handball", "tennis de table": "ping pong", "base ball": "baseball", "yack": "yak", "orang outang": "orang outan" };
   function forme(col, v) {
     let n = norme(v); n = MEMES[n] || n;
     n = n.replace(/ /g, "");
@@ -25,22 +25,24 @@ const ReglesBac = (() => {
   function ressemble(a, b) {
     if (a === b) return true;
     if (Math.min(a.length, b.length) < 4 || /\d/.test(a + b)) return false;
-    const x = son(a), y = son(b);
-    return x === y || (x[0] === y[0] && Math.min(a.length, b.length) > 4 && distance(a, b) <= (Math.min(a.length, b.length) > 7 ? 2 : 1));
+    return son(a) === son(b) || (Math.min(a.length, b.length) > 4 && uneFaute(a, b));
+  }
+  // une seule faute : lettre oubliée ou en trop, voyelle changée ou deux lettres inversées ; une consonne changée fait un autre mot
+  function uneFaute(m, n) {
+    if (m[0] !== n[0]) return false;
+    if (m.length !== n.length) return distance(m, n) === 1;
+    const d = [...m].flatMap((x, i) => (x === n[i] ? [] : [i]));
+    return d.length === 1 ? /[aeiouy]/.test(m[d[0]]) && /[aeiouy]/.test(n[d[0]]) : d.length === 2 && d[1] === d[0] + 1 && m[d[0]] === n[d[1]] && m[d[1]] === n[d[0]];
   }
   // deux réponses identiques : sans tenir compte des accents, majuscules, pluriels, féminins et fautes.
-  // « surs » : les deux mots sont au dictionnaire, donc deux mots proches sont bien différents (poire, poivre)
+  // « surs » : les deux sont de vrais mots, donc deux mots proches sont bien différents (poire, poivre)
   // pour une célébrité, « connus » contient les noms réels : deux noms réels différents ne sont pas une faute
   const AUCUN = new Set();
   function memeNom(m, n, connus) {
     if (m === n) return true;
     if ((connus.has(m) && connus.has(n)) || Math.min(m.length, n.length) < 4 || /\d/.test(m + n)) return false;
     if (son(m) === son(n)) return true;
-    // une seule faute : lettre oubliée ou en trop, voyelle changée ou deux lettres inversées ; une consonne changée fait un autre nom
-    if (m[0] !== n[0] || Math.min(m.length, n.length) < 6) return false; // noms courts : « Manet » et « Monet »
-    if (m.length !== n.length) return distance(m, n) === 1;
-    const d = [...m].flatMap((x, i) => (x === n[i] ? [] : [i]));
-    return d.length === 1 ? /[aeiouy]/.test(m[d[0]]) && /[aeiouy]/.test(n[d[0]]) : d.length === 2 && d[1] === d[0] + 1 && m[d[0]] === n[d[1]] && m[d[1]] === n[d[0]];
+    return Math.min(m.length, n.length) >= 6 && uneFaute(m, n); // noms courts : « Manet » et « Monet »
   }
   function identiques(col, a, b, surs, connus = AUCUN) {
     const u = forme(col, a), v = forme(col, b);

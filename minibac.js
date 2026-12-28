@@ -3,6 +3,10 @@
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto"), { COLONNES, MAX, LETTRES, TEMPS, bonneLettre, identiques, forme } = require("./public/minibac-regles.js"), { norme } = require("./public/regles.js");
 const MOTS = require("./banque/minibac/mots.json");
 const CONNUS = Object.fromEntries(Object.entries(MOTS).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))]));
+// un vrai mot : reconnu dans sa catégorie, ou nom commun français (« chasseur » n'est pas « chanteur » mal écrit)
+const VRAIS = new Set(fs.readFileSync(path.join(__dirname, "banque/minibac/vrais.txt"), "utf8").split("\n"));
+const vrai = (col, v) => { const f = forme(col, v); return !!CONNUS[col]?.has(f) || (col !== "marque" && [f, norme(v)].some((x) => VRAIS.has(x))); };
+const memes = (col, a, b) => identiques(col, a, b, vrai(col, a) && vrai(col, b), NOMS);
 // noms de personnes réelles, pour ne pas confondre deux célébrités aux noms proches : prénoms, et noms cités dans les questions
 const NOMS = (() => {
   const prenoms = new Set(MOTS.prenom.map((x) => norme(x))), l = new Set(prenoms);
@@ -38,7 +42,7 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
         return { id, v, e, contre };
       });
       const bons = l.filter((x) => x.e === "connu" || x.e === "libre");
-      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && identiques(col, x.v, y.v, x.e === "connu" && y.e === "connu", NOMS)) ? 1 : 2 });
+      for (const x of l) out[x.id].push({ v: x.v, e: x.e, contre: x.contre, p: !bons.includes(x) ? 0 : bons.some((y) => y !== x && memes(col, x.v, y.v)) ? 1 : 2 });
     });
     return out;
   }
@@ -189,4 +193,4 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
     ferme: (ws) => ws.bac && sors(ws, true),
   };
 }
-module.exports = { creer, ALPHABET, NOMS };
+module.exports = { creer, ALPHABET, NOMS, memes };
