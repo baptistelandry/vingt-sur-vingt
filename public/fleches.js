@@ -62,7 +62,7 @@ const Fleches = ({ $, vue, esc, api, lit, garde, annonce, bip, enJeu, segments, 
     const fl = {}; // flèches dessinées dans la case où commence le mot
     for (const m of g.mots) (fl[m.l[0]] ||= []).push(m);
     const ou = (m) => { const deux = g.cases[m.def].length > 1; return m.s === 0 || m.s === 2 ? `left:0;top:${deux ? 14 : 40}%` : "top:0;left:40%"; };
-    vue.innerHTML = `<div class="fl ${g.l < 10 ? "entiere" : g.f === GEANTE ? "geante" : ""}" style="--n:${g.l}${g.f === GEANTE ? `;--t:${zoom()}px` : ""}"><div class="flBarre"><b id="flDef" aria-live="polite"></b><time id="flTemps">${temps(g.t)}</time></div>
+    vue.innerHTML = `<div class="fl ${g.l < 11 ? "entiere" : g.f === GEANTE ? "geante" : ""}" style="--n:${g.l}${g.f === GEANTE ? `;--t:${zoom()}px` : ""}"><div class="flBarre"><b id="flDef" aria-live="polite"></b><time id="flTemps">${temps(g.t)}</time></div>
       <div class="flCadre"><div class="flGrille ${g.fini ? "fini" : ""}" style="grid-template-columns:repeat(${g.l},var(--t))">${[...g.g].map((c, i) => c === "#"
         ? `<div class="def">${(g.cases[i] || []).map((k) => `<button type="button" tabindex="-1" data-def="${k}" lang="fr">${esc(g.mots[k].d)}</button>`).join("")}</div>`
         : `<div class="l ${g.aide.includes(i) ? "aide" : ""}" data-case="${i}">${(fl[i] || []).map((m) => svg(m.s, `style="${ou(m)}"`)).join("")}<span>${g.s[i]}</span></div>`).join("")}<input id="flSaisie" value=" " autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next"></div></div>

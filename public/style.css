@@ -223,3 +223,4 @@ a.logo{display:flex;align-items:center;text-decoration:none}.sources{max-width:7
 .fl.geante{max-width:none}.geante .flCadre{height:max(320px,calc(100dvh - 270px));overflow:auto;border:1px solid var(--trait);overscroll-behavior:contain}.geante .flGrille>div{contain:strict}
 @media(max-width:560px){.geante .flCadre{height:max(300px,calc(100dvh - 370px))}}
 .geante[style*="--t:14px"] .def button,.geante[style*="--t:22px"] .def button,.geante[style*="--t: 14px"] .def button,.geante[style*="--t: 22px"] .def button,.geante[style*="t:14px"] svg{visibility:hidden}
+.fl{align-content:start}

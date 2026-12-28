@@ -39,7 +39,7 @@ function questions(b) {
   let x = manches.get(cle);
   if (x) manches.delete(cle);
   else {
-    const qs = Moteur.manche(...o).map(({ s, e, fam, ...q }) => ({ ...q, e: q.d === "enigme" || q.d === "blague" ? e : Explique({ ...q, s, e }) }));
+    const qs = Moteur.manche(...o).map(({ s, e, fam, ...q }) => ({ ...q, e: q.d === "enigme" ? e : Explique({ ...q, s, e }) }));
     x = zlib.gzipSync(JSON.stringify({ qs }));
     if (manches.size >= MAX_MANCHES) manches.delete(manches.keys().next().value);
   }

@@ -33,5 +33,11 @@ for f, chemin in zip((1, 2, 3, 5, 6), sys.argv[2:7]):
                 q = court[0] if f == 1 else random.choice(court[:3]) if f in (2, 5) else random.choice(court)
                 dit.add(q); d.append([y * W + x, s, q])
         if ok: R[f].append({"l": W, "h": H, "g": "".join(g), "d": d})
+# grille couchée : lignes et colonnes échangées, les flèches suivent
+def couche(g):
+    W, H = g["l"], g["h"]; o = {2: 0, 0: 1, 1: 2, 3: 3}
+    d = sorted(([c % W * H + c // W, {0: 1, 1: 0, 2: 3, 3: 2}[s], q] for c, s, q in g["d"]), key=lambda t: (t[0], o[t[1]]))
+    return {"l": H, "h": W, "g": "".join(g["g"][y * W + x] for x in range(W) for y in range(H)), "d": d}
+for f in (1, 2, 3): R[f] = [couche(g) for g in R[f]]
 json.dump(R, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "grilles", "fleches.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 print({f: len(l) for f, l in R.items()})

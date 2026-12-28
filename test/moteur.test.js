@@ -138,7 +138,7 @@ test("énigmes : une courte phrase est acceptée, une autre réponse non", () =>
 test("mots fléchés : chaque mot a sa définition et chaque grille est cohérente", () => {
   const G = require("../grilles/fleches.json");
   for (const f of [1, 2, 3, 5, 6]) for (const g of G[f]) {
-    if (f > 3) assert.deepEqual([g.l, g.h], [[14, 9], [100, 50]][f - 5]);
+    assert.deepEqual([g.l, g.h], { 1: [10, 8], 2: [12, 10], 3: [14, 12], 5: [14, 9], 6: [100, 50] }[f]);
     assert.equal(g.g.length, g.l * g.h); const couvertes = new Set();
     for (const [i, s, d] of g.d) {
       assert.equal(g.g[i], "#"); assert.ok(d.length > 1 && d.length <= 40, d); const bas = s === 1 || s === 2; let c = s === 0 || s === 2 ? i + 1 : i + g.l, n = 0; const debut = Math.floor(c / g.l);
@@ -147,10 +147,4 @@ test("mots fléchés : chaque mot a sa définition et chaque grille est cohéren
     }
     assert.equal(couvertes.size, [...g.g].filter((c) => c !== "#").length);
   }
-});
-
-test("question entre amis : seulement sur demande, en première place", () => {
-  const f = (o) => M.manche("z", 3, o).map((q) => q.d === "blague");
-  assert.ok(!f({}).includes(true) && !f({ blague: "oui" }).includes(true) && !f({ enigme: 1, blague: true }).includes(true));
-  for (const libre of [true, false]) { const m = M.manche("z", 3, { blague: true, libre }); assert.deepEqual(m.map((q) => q.d === "blague").lastIndexOf(true), 0); assert.ok(M.juste(m[0], [libre ? "arthur" : 3, 0]) && !M.juste(m[0], [libre ? "jade" : 0, 0])); }
 });
