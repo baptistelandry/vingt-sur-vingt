@@ -55,6 +55,16 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await b.click("#flQuitter"); await b.click("#flReprendre"); assert.ok(await b.isDisabled("#flLettre")); await photo(b, "aide-finie", true); await b.click("#flQuitter");
       for (const [f, h, cases] of [[5, "14x9", 126]]) { await b.click(`[data-force="${f}"]`); await photo(b, "fleches-mobile", true); await large(b, "accueil " + h); b.once("dialog", (d) => d.accept()); await b.click("#flNouvelle"); await b.waitForSelector(".flGrille"); assert.equal(await b.locator(".flGrille > div").count(), cases); await large(b, "grille " + h); await b.waitForTimeout(4700); assert.deepEqual(await b.evaluate(trop), []); await photo(b, "grille9" + h, true); await b.click("#flQuitter"); } await b.click("#flReprendre"); await b.click("#menu"); await b.waitForSelector("#flNouvelle"); await b.click("#ongletBac"); await b.click("#ongletQuiz"); await b.waitForSelector("text=Vingt questions");
     },
+    async blague() {
+      const a = await ouvre("Awa", 1200, 900, "/#ENTRENOUS"), b = await ouvre("Léo", 390, 844); await a.waitForSelector("text=Question entre amis activée");
+      for (const ferme of [true, false]) {
+        await a.click('[data-mode="2"]'); await a.click(`[data-ouverte="${!ferme}"]`); await a.click("#jouer"); const code = await a.textContent(".code"); await b.fill("#code", code); await b.click("#rejoindre button"); await a.waitForSelector("#lancer:not([disabled])"); await a.click("#lancer");
+        for (const p of [a, b]) { await q(p, 1); assert.equal((await p.textContent(".question")).includes("Qui se croit le plus beau"), ferme); }
+        if (ferme) { for (const p of [a, b]) await p.click('[data-choix="3"]'); await b.waitForSelector(".suite.ok"); await photo(b, "blague", true); await a.click("#pret"); await b.click("#pret"); await q(a, 2); assert.ok(!(await a.textContent(".question")).includes("plus beau")); }
+        for (const p of [a, b]) { await p.click("#menu"); await p.click("#partir"); await p.waitForSelector("#jouer"); }
+      }
+      await b.click('[data-mode="1"]'); await b.click("#jouer"); await q(b, 1); assert.ok(!(await b.textContent(".question")).includes("plus beau"));
+    },
     async geante() {
       const a = await ouvre("Awa", 1280, 900), b = await ouvre("Léo", 390, 800);
       for (const [p, nom] of [[a, "geante"], [b, "geante-mobile"]]) {

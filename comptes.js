@@ -154,7 +154,7 @@ function creer(db, { enLigne = () => false, previens = () => false } = {}) {
       const rep = b.rep.map((r) => (Array.isArray(r) ? [typeof r[0] === "string" ? r[0].slice(0, 60) : r[0], Math.min(1, Math.max(0, +r[1] || 0))] : [-1, 1]));
       const m = Moteur.manche(b.graine, niveau, b.opts), dom = {};
       let score = 0, bonnes = 0;
-      m.forEach((x, i) => { const ok = Moteur.juste(x, rep[i]); score += Moteur.points(x, rep[i]); bonnes += ok; const d = (dom[x.d] ||= [0, 0]); d[0] += ok; d[1]++; });
+      m.forEach((x, i) => { const ok = Moteur.juste(x, rep[i]); score += Moteur.points(x, rep[i]); bonnes += ok; if (x.d === "blague") return; const d = (dom[x.d] ||= [0, 0]); d[0] += ok; d[1]++; });
       await q("INSERT INTO parties (id, joueur, niveau, libre, nb, gagne, score, bonnes, domaines, bareme) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,3) ON CONFLICT DO NOTHING", [b.id, moi.id, niveau, Moteur.options(b.opts).libre, nb, nb > 1 && b.gagne === true && score > 0, score, bonnes, JSON.stringify(dom)]);
       return { score, bonnes };
     },

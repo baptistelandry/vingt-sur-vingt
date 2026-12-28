@@ -300,9 +300,9 @@ async function amisAInviter() {
   try { amisListe = (await api("profil", {})).amis.filter((a) => a.enLigne); montre(); } catch {}
 }
 // demande au serveur une manche sans question déjà vue
-async function nouvelle(niveau, { cats, libre, enigme = 0 }) {
-  const p = await api("manche", { niveau, opts: { cats, libre, enigme }, vues: [...vues].join(" ") });
-  return { id: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), s: p.graine, l: niveau, o: { cats, libre, enigme, t: p.t } };
+async function nouvelle(niveau, { cats, libre, enigme = 0 }, blague = false) {
+  const p = await api("manche", { niveau, opts: { cats, libre, enigme, blague }, vues: [...vues].join(" ") });
+  return { id: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), s: p.graine, l: niveau, o: { cats, libre, enigme, blague, t: p.t } };
 }
 let preparation = 0; // change quand on quitte ou qu'une autre manche commence
 async function lance() {
@@ -312,7 +312,7 @@ async function lance() {
   if (!s.cats.length && !s.enigme) return;
   s.lance = true;
   try {
-    const m = await nouvelle(s.niveau, s), js = joueurs().slice(0, s.cap);
+    const m = await nouvelle(s.niveau, s, moi.blague === true && !s.ouverte && !s.enigme), js = joueurs().slice(0, s.cap);
     if (salle !== s) return;
     if (js.length < 2) return annonce("Il faut au moins deux joueurs.");
     const g = { ...m, pl: js.map((p) => p.peer) };
@@ -400,7 +400,7 @@ function pose() {
   p.phase = "pose"; p.debut = performance.now() - (p.avance || 0);
   p.malus = 0; p.indice = false;
   vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d] || "#5b4a78");
-  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${q.d === "enigme" ? "" : embleme(q.d)}${esc(DOMAINES[q.d] || "Énigme")}</span><span>${p.opts.enigme ? `Niveau ${p.opts.enigme}, ${nomNiveau(p).toLowerCase()}` : p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme ? "" : p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${taille(p.opts)}</span></div>
+  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${DOMAINES[q.d] ? embleme(q.d) + esc(DOMAINES[q.d]) : q.d === "blague" ? "Entre nous" : "Énigme"}</span><span>${p.opts.enigme ? `Niveau ${p.opts.enigme}, ${nomNiveau(p).toLowerCase()}` : p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme ? "" : p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${taille(p.opts)}</span></div>
   ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.q.length > 190 ? "longue" : ""} ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
   ${q.fig ? `<div class="figure" style="max-width:${Figures.largeur(q.fig)}px">${Figures.enonce(q.fig)}</div>` : ""}
   ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>${q.indice ? '<div class="aideEnigme"><button class="lien" id="indice" type="button">Voir un indice</button><p id="essai" role="status"></p></div>' : ""}`
@@ -797,6 +797,10 @@ function suisLien() {
   const c = location.hash.slice(1).toUpperCase();
   if (/^(ENIGMES|FLECHES)$/.test(c) && !partie && !salle && !bac.actif()) return c === "ENIGMES" ? change("enigmes") : fleches.accueil();
   if (c === "MINIBAC") return partie || salle || bac.actif() ? undefined : bac.accueil();
+  if (c === "ENTRENOUS") {
+    moi.blague = !moi.blague; garde("moi", moi); history.replaceState(null, "", location.pathname);
+    return annonce(moi.blague ? "Question entre amis activée dans vos parties fermées." : "Question entre amis désactivée.");
+  }
   if (!/^[A-Z]{4,5}$/.test(c)) return;
   history.replaceState(null, "", location.pathname);
   if (!partie && !salle && !bac.actif()) entre(c, false);

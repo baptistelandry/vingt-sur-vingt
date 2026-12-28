@@ -261,11 +261,16 @@ const Moteur = (() => {
     return { d, q: x.q, c, bon, reponse, k: empreinte(x.k), s: x.s, e: x.e, theme: x.theme || "", fam: x.fam || "", fig: x.fig, figs: x.figs && ordre.map((j) => x.figs[j]), libre: o.libre ? ferme(x, d) : null, duree };
   }
   const Enigmes = require("./enigmes.js")({ alea, norme, empreinte });
+  // question entre amis : première question des parties fermées de l'hôte qui l'a activée (lien #ENTRENOUS)
+  function blague(libre) {
+    const court = "En effet, Arthur se recoiffe devant chaque vitrine.";
+    return { d: "blague", q: "Qui se croit le plus beau ?", c: ["Jade", "Maximilien", "Baptiste", "Arthur"], bon: 3, reponse: "Arthur", k: empreinte("blague"), theme: "", fam: "", libre: libre ? { ok: ["arthur"], non: ["jade", "maximilien", "baptiste"] } : null, duree: 20, e: { court, detail: [court], autres: [], aussi: [] } };
+  }
   // même graine + mêmes options = même manche, sur tous les écrans et sur le serveur
   function manche(graine, niveau, opts) {
     const n = Math.min(10, Math.max(1, niveau | 0 || 1)), o = options(opts);
     if (o.enigme) return Array.from({ length: Regles.taille(o) }, (_, i) => Enigmes.fabrique(graine, o.enigme, i, o.t[i] || 0));
-    return domaines(graine, n, o.cats).map((d, i) => fabrique(graine, n, o, d, i, o.t[i] || 0));
+    return domaines(graine, n, o.cats).map((d, i) => (o.blague && i === 0 ? blague(o.libre) : fabrique(graine, n, o, d, i, o.t[i] || 0)));
   }
   // prépare une manche sans question déjà vue : pour chaque place, on retire
   // jusqu'à trouver du neuf ; à défaut, on prend la question vue il y a le plus longtemps

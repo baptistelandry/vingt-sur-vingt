@@ -98,7 +98,7 @@ const Regles = (() => {
     const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
     const enigme = [1, 2, 3].includes(o?.enigme) ? o.enigme : 0;
     if (enigme) return { cats: TOUS, libre: true, enigme, t: Array.isArray(o.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
-    return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
+    return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, ...(o?.blague === true ? { blague: true } : {}), t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
   }
   // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question
   // s'affiche, puis perd environ 6 points par seconde (question de 20 s), jusqu'à 10 à la fin du temps.

@@ -148,3 +148,9 @@ test("mots fléchés : chaque mot a sa définition et chaque grille est cohéren
     assert.equal(couvertes.size, [...g.g].filter((c) => c !== "#").length);
   }
 });
+
+test("question entre amis : seulement sur demande, en première place", () => {
+  const f = (o) => M.manche("z", 3, o).map((q) => q.d === "blague");
+  assert.ok(!f({}).includes(true) && !f({ blague: "oui" }).includes(true) && !f({ enigme: 1, blague: true }).includes(true));
+  for (const libre of [true, false]) { const m = M.manche("z", 3, { blague: true, libre }); assert.deepEqual(m.map((q) => q.d === "blague").lastIndexOf(true), 0); assert.ok(M.juste(m[0], [libre ? "arthur" : 3, 0]) && !M.juste(m[0], [libre ? "jade" : 0, 0])); }
+});
