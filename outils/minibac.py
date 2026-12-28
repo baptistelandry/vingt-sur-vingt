@@ -25,7 +25,7 @@ for f in sorted(glob.glob(MJ + "/data/dico/t-*.json")):
                     # sens principal, ou sens suivant si le domaine le confirme
                     sur = c in DOMAINE and any(re.match(DOMAINE[c], x) for x in r)
                     if c == "animal" and (w["m"][0].isupper() or re.match("anima|besti|bete", nu(w["m"]))): continue
-                    if re.match(DEBUT[c], d) and (rang == 0 or sur) and (c != "anatomie" or sur) and (c == "animal" or not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d)): L[c].add(w["m"])
+                    if re.match(DEBUT[c], d) and (rang == 0 or sur and c != "animal") and (c != "anatomie" or sur) and (c == "animal" or not re.search(r"vegeta|fleur|insecte|poisson|oiseau|champignon veneneux|partisan|sportif |sportive qui", d)): L[c].add(w["m"])
             if w["m"] in L["metier"]:  # féminins des métiers
                 L["metier"].update(x[0] for x in l.get("f", []) if len(x) > 1 and "féminin" in x[1] and latin(x[0]))
 
@@ -60,10 +60,24 @@ for pays in ("fr_FR", "fr_CH", "fr_DZ"):
                 if latin(x): L["metier"].add(x)
 
 # ---------- compléments écrits pour ce jeu ----------
-for f in glob.glob(os.path.join(os.path.dirname(__file__), "minibac-*.txt")):
+for f in [os.path.join(os.path.dirname(__file__), "minibac-complements.txt")]:
     for ligne in open(f, encoding="utf8"):
         if ":" in ligne: c, l = ligne.split(":", 1); L[c.strip()].update(x.strip() for x in l.split(",") if x.strip())
 
+# ---------- relecture : outils/minibac-tri.txt ----------
+def trie(L, chemin):
+    refus = collections.defaultdict(set)
+    for ligne in open(chemin, encoding="utf8"):
+        if ligne[0] not in "-!": continue
+        c, l = ligne[1:].split(":", 1); mots = {nu(x.strip()) for x in l.split(",")}
+        L[c] = {x for x in L[c] if nu(x) not in mots}
+        if ligne[0] == "!": refus[c].update(x.strip() for x in l.split(","))
+    # intitulés administratifs suisses : « agriculteur cfc », « aide-maçon afp »
+    L["metier"] = {re.sub(r" (cfc|afp|diplomée? es|bp|dfe|epf|hes|uni)$", "", x.lower()) for x in L["metier"]}
+    return refus
+
+R = trie(L, os.path.join(os.path.dirname(__file__), "minibac-tri.txt"))
 d = os.path.join(os.path.dirname(__file__), "..", "banque", "minibac"); os.makedirs(d, exist_ok=True)
 json.dump({c: sorted({x.lower() for x in l}) for c, l in sorted(L.items())}, open(d + "/mots.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+json.dump({c: sorted(l) for c, l in sorted(R.items())}, open(d + "/refus.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 for c, l in L.items(): print(c, len(l))

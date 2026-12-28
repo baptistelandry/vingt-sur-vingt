@@ -122,17 +122,17 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     const ici = l.indexOf(document.activeElement); (manque.find((x) => l.indexOf(x) > ici) || manque[0]).focus();
     $("#bacManque").textContent = ici < 0 ? `Il manque : ${manque.map((x) => COLONNES[+x.dataset.bac][1].toLowerCase()).join(", ")}.` : "";
   }
-  const ETAT = { vide: "Pas de réponse", lettre: "Mauvaise lettre", refus: "Refusée par les joueurs", connu: "", libre: "" };
+  const ETAT = { vide: "Pas de réponse", lettre: "Mauvaise lettre", hors: "Pas dans cette catégorie", refus: "Refusée par les joueurs", connu: "", libre: "" };
   function correction() {
     const js = e.js.filter((j) => e.rep[j.id]), je = e.rep[e.moi], pts = (id) => e.rep[id].reduce((t, x) => t + x.p, 0), [n, tot] = e.prets;
     const ligne = (j, c) => {
-      const x = e.rep[j.id][c], q = x.contre.includes(e.moi), peut = je && j.id !== e.moi && (x.e === "libre" || x.e === "refus");
-      return `<li class="p${x.p}"><span class="mot"><small>${esc(j.n)}</small><b>${esc(x.v) || "–"}</b>${ETAT[x.e] ? `<small>${ETAT[x.e]}</small>` : ""}${x.contre.length && x.e === "libre" ? `<small>Contestée par ${pl(x.contre.length, "joueur")}</small>` : ""}</span>${peut ? `<button class="lien" type="button" data-conteste="${j.id}/${c}" aria-pressed="${q}" aria-label="${q ? "Ne plus contester" : "Contester"} ${esc(x.v)}">${q ? "Annuler" : "Contester"}</button>` : ""}<strong aria-label="${pl(x.p, "point")}">${x.p}</strong></li>`;
+      const x = e.rep[j.id][c], q = x.contre.includes(e.moi), peut = je && j.id !== e.moi && ["libre", "connu", "refus"].includes(x.e);
+      return `<li class="p${x.p}"><span class="mot"><small>${esc(j.n)}</small><b>${esc(x.v) || "–"}</b>${ETAT[x.e] ? `<small>${ETAT[x.e]}</small>` : ""}${x.contre.length && x.e !== "refus" ? `<small>Contestée par ${pl(x.contre.length, "joueur")}</small>` : ""}</span>${peut ? `<button class="lien" type="button" data-conteste="${j.id}/${c}" aria-pressed="${q}" aria-label="${q ? "Ne plus contester" : "Contester"} ${esc(x.v)}">${q ? "Annuler" : "Contester"}</button>` : ""}<strong aria-label="${pl(x.p, "point")}">${x.p}</strong></li>`;
     };
     const texte = e.pret ? `${n}/${tot} prêts` : `${e.i < e.lettres ? "Lettre suivante" : "Résultat final"}${n ? ` (${n}/${tot} prêts)` : ""}`;
     return `<div class="cadre haut correction"><div class="corrTete"><span class="lettre">${e.lettre}</span><div><h1>${e.fini ? `${e.fini === e.moi ? "Vous avez" : `${esc(nom(e.fini))} a`} fini en premier` : "Temps écoulé"}</h1><p>Lettre ${e.i} sur ${e.lettres}. <span id="bacTemps"></span>${e.pauses.length ? ` Demandée par ${e.pauses.map((id) => (id === e.moi ? "vous" : esc(nom(id)))).join(", ")}.` : ""}</p></div>${je ? `<div class="rang">${e.pret ? "" : `<button class="bouton clair" id="bacPause" type="button">${e.pauses.includes(e.moi) ? "Reprendre" : "Pause"}</button>`}<button class="bouton fort" id="bacPret" type="button" ${e.pret ? "disabled" : ""}>${texte}</button></div>` : ""}</div>
       <ol class="tete3">${[...js].sort((a, b) => b.total - a.total).map((j) => `<li class="${j.id === e.moi ? "moi" : ""} ${j.la ? "" : "parti"}">${p(j)}<span><b>${esc(j.n)}</b><small>+${pts(j.id)}, total ${j.total}</small></span></li>`).join("")}</ol>
-      <p class="petit">Une réponse vous paraît fausse ? Contestez-la : elle vaut 0 si plus de la moitié des autres joueurs la contestent. Les mots reconnus par le dictionnaire du jeu ne se contestent pas.</p>
+      <p class="petit">Une réponse vous paraît fausse ? Contestez-la : elle vaut 0 si plus de la moitié des autres joueurs la contestent.</p>
       <div class="categories">${COLONNES.map(([, t], c) => `<section><h2>${t}</h2><ul>${js.map((j) => ligne(j, c)).join("")}</ul></section>`).join("")}</div></div>`;
   }
   const rang = (n) => (n === 1 ? "1er" : n + "e");

@@ -231,7 +231,7 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
         await a.press('[data-bac="8"]', "Enter"); await Promise.all(ps.map((p) => p.waitForSelector(".categories")));
         await b.waitForSelector("text=Awa a fini en premier"); assert.equal(await c.locator(".categories li").count(), 27);
         const pts = await a.$$eval(".categories section", (l) => l.map((s) => [...s.querySelectorAll("strong")].map((x) => x.textContent).join(""))); assert.deepEqual(pts, ["112", "112", "110", "110", "110", "220", "200", "110", "110"]);
-        assert.equal(await c.locator('[data-conteste$="/0"]').count(), 0); // mot connu : pas contestable
+        assert.equal(await c.locator('[data-conteste$="/0"]').count(), 2); // tout se conteste, même un mot connu
         if (i === 1) { await c.click("#bacPause"); await a.waitForSelector("text=Demandée par Inès"); await photo(a, "bac-pause"); await b.waitForSelector("text=En pause."); assert.equal(await b.locator(".tete3 li:visible").count(), 3); await b.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Contestée par 1 joueur"); await photo(a, "bac-correction", true); await large(b, "correction mini-bac"); await photo(b, "bac-correction-mobile", true); await c.click('[data-conteste$="/6"]'); await a.waitForSelector("text=Refusée par les joueurs"); }
         for (const p of ps) await p.click("#bacPret");
       }

@@ -38,14 +38,14 @@ test("mini-bac : partie complète arbitrée par le serveur", async () => {
   const pts = (id, j = a) => j.e.rep[id].map((x) => x.p);
   assert.deepEqual(pts("p0"), [1, 1, 2, 2, 2, 1, 2, 1, 1]); assert.deepEqual(pts("p1"), [1, 0, 2, 0, 2, 1, 2, 1, 0]); assert.deepEqual(pts("p2"), [2, 1, 2, 2, 2, 2, 2, 2, 1]);
   assert.deepEqual(a.e.rep.p1.map((x) => x.e), ["connu", "lettre", "connu", "vide", "libre", "libre", "libre", "connu", "lettre"]);
-  // contestation : il faut plus de la moitié des autres joueurs, et jamais contre un mot connu
+  // contestation : il faut plus de la moitié des autres joueurs, même contre un mot du dictionnaire
   a.dit("conteste", { id: "p1", c: 4 }); b.dit("conteste", { id: "p1", c: 4 }); await pause(60); assert.equal(pts("p1")[4], 2);
   c.dit("conteste", { id: "p1", c: 4 }); a.dit("conteste", { id: "p2", c: 0 }); b.dit("conteste", { id: "p2", c: 0 }); await pause(60);
-  assert.deepEqual([pts("p1")[4], a.e.rep.p1[4].e, pts("p2")[0]], [0, "refus", 2]); assert.deepEqual(a.e.js.map((j) => j.total), [13, 7, 16]);
+  assert.deepEqual([pts("p1")[4], a.e.rep.p1[4].e, pts("p2")[0]], [0, "refus", 0]); assert.deepEqual(a.e.js.map((j) => j.total), [13, 7, 14]);
   c.dit("conteste", { id: "nimporte", c: 99 }); c.dit("toString"); c.dit("ecrit", { rep: "x" });
   c.dit("pause"); await pause(60); assert.deepEqual(a.e.pauses, ["p2"]); c.dit("pause"); await pause(60); assert.deepEqual(a.e.pauses, []); assert.ok(a.e.reste > 55000); c.dit("pause");
   a.dit("pret"); b.dit("pret"); await pause(60); assert.deepEqual([a.e.phase, a.e.prets], ["correction", [2, 3]]);
-  c.dit("pret"); await pause(120); assert.deepEqual([a.e.phase, a.e.lettre, a.e.i], ["jeu", "B", 2]); assert.deepEqual(a.e.js.map((j) => j.total), [13, 7, 16]);
+  c.dit("pret"); await pause(120); assert.deepEqual([a.e.phase, a.e.lettre, a.e.i], ["jeu", "B", 2]); assert.deepEqual(a.e.js.map((j) => j.total), [13, 7, 14]);
 
   // coupure puis retour : la place, les points et le brouillon sont gardés ; un nouveau venu attend la lettre suivante
   b.dit("ecrit", { rep: ["Bob"] }); B.ferme(b); await pause(60); assert.equal(a.e.js[1].la, false);
@@ -56,7 +56,7 @@ test("mini-bac : partie complète arbitrée par le serveur", async () => {
   a.dit("sort"); b2.dit("fini", { rep: rb }); await pause(150); assert.deepEqual([b2.e.hote, b2.e.phase], ["p1", "correction"]);
   b2.dit("pret"); c.dit("pret"); await pause(120); assert.deepEqual([js[3].e.lettre, js[3].e.js.at(-1).joue], ["C", true]);
   c.dit("fini", { rep: ["Clara", "Cannes", "Cerise", "Comptable", "Cyclisme", "Céline Dion", "Coca-Cola", "Coude", "Chat"] }); await pause(150); for (const j of [b2, c, js[3]]) j.dit("pret"); await pause(100);
-  assert.equal(c.e.phase, "fin"); assert.deepEqual(c.e.feuilles.map((f) => f.lettre), ["A", "B", "C"]); assert.equal(c.e.js.find((j) => j.id === "p2").total, 34);
+  assert.equal(c.e.phase, "fin"); assert.deepEqual(c.e.feuilles.map((f) => f.lettre), ["A", "B", "C"]); assert.equal(c.e.js.find((j) => j.id === "p2").total, 32);
   b2.dit("encore"); await pause(60); assert.deepEqual([c.e.phase, c.e.js.map((j) => j.total)], ["attente", [0, 0, 0]]);
   for (const j of [b2, c, js[3]]) j.dit("sort"); await pause(150); assert.equal(B.parties.size, 0); // rien ne reste en mémoire
 });
@@ -99,4 +99,15 @@ test("mini-bac : deux célébrités aux noms proches restent différentes", () =
 test("mini-bac : animaux, pluriel et femelle comptent comme le même", () => {
   for (const [a, b] of [["Chat", "chats"], ["lionne", "Lion"], ["chienne", "chien"], ["Élefant", "éléphant"]]) assert.ok(R.identiques("animal", a, b), a);
   for (const [a, b] of [["rat", "raton laveur"], ["cheval", "chevreuil"], ["pie", "pieuvre"]]) assert.ok(!R.identiques("animal", a, b), a);
+});
+
+test("mini-bac : les mots hors sujet sont refusés d'office, les vrais restent acceptés", async () => {
+  const REFUS = require("../banque/minibac/refus.json");
+  for (const c in REFUS) for (const x of REFUS[c]) assert.ok(!MOTS[c].some((m) => R.forme(c, m) === R.forme(c, x)), `${c} : ${x} à la fois accepté et refusé`);
+  const B = creer({ durees: { annonce: 5, arret: 5 } }), j = (i) => { const w = { pair: "h" + i, readyState: 1, send: (m) => { const x = JSON.parse(m); if (x.e) w.e = x.e; }, dit: (a, m) => B.recoit(w, { a, ...m }) }; return w; }, [a, b] = [j(0), j(1)];
+  a.dit("cree", { n: "A" }); await pause(60); b.dit("entre", { code: a.e.code, n: "B" }); a.dit("lancer"); await pause(80);
+  const s = B.parties.get(a.e.code); s.manche.lettre = "V"; const rep = Array(9).fill(""); rep[2] = "Verveine"; rep[8] = "Vitrine"; rep[4] = "vague"; a.dit("ecrit", { rep }); const r2 = Array(9).fill(""); r2[8] = "Vache"; b.dit("ecrit", { rep: r2 });
+  clearTimeout(s.minuteur); b.dit("fini", { rep: ["Victor", "Vichy", "Vitelotte", "Vigneron", "Voile", "Victor Hugo", "Volvo", "Veine", "Vache"] }); await pause(80);
+  assert.deepEqual([2, 4, 8].map((c) => [a.e.rep.h0[c].e, a.e.rep.h0[c].p]), Array(3).fill(["hors", 0])); assert.equal(a.e.rep.h1[8].p, 2);
+  a.dit("conteste", { id: "h1", c: 8 }); await pause(60); assert.deepEqual([a.e.rep.h1[8].e, a.e.rep.h1[8].p], ["refus", 0]); a.dit("sort"); b.dit("sort");
 });

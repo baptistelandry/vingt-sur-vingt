@@ -9,6 +9,7 @@ const NOMS = (() => {
   for (const f of ["cine", "mus", "sport", "lit", "art", "hist", "sci"]) for (const m of fs.readFileSync(path.join(__dirname, "banque", f + ".json"), "utf8").matchAll(/(?<![\p{L}'’-])\p{Lu}\p{Ll}+(?:[ -]\p{Lu}[\p{L}'’]+){1,3}/gu)) { const t = norme(m[0]).split(" "); if (prenoms.has(t[0])) t.forEach((x) => x.length > 2 && l.add(x)); }
   return l;
 })();
+const HORS = Object.fromEntries(Object.entries(require("./banque/minibac/refus.json")).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))])); // mots hors sujet, refusés d'office
 const NC = COLONNES.length;
 const MEMOIRE = 14; // lettres récentes à éviter
 const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
@@ -31,9 +32,9 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
       const l = [...m.rep].map(([id, rep]) => {
         const v = rep[c], contre = m === s.manche ? [...(m.contre.get(id + c) || [])].filter((x) => presents.some((j) => j.id === x)) : [];
         const autres = presents.filter((j) => j.id !== id).length;
-        let e = !v ? "vide" : !bonneLettre(col, v, m.lettre) ? "lettre" : CONNUS[col]?.has(forme(col, v)) ? "connu" : "libre";
-        // une réponse absente du dictionnaire tombe si plus de la moitié des autres joueurs la contestent
-        if (e === "libre" && (m.refus ? m.refus.has(id + c) : contre.length > autres / 2)) e = "refus";
+        let e = !v ? "vide" : !bonneLettre(col, v, m.lettre) ? "lettre" : HORS[col]?.has(forme(col, v)) ? "hors" : CONNUS[col]?.has(forme(col, v)) ? "connu" : "libre";
+        // toute réponse, même connue du dictionnaire, tombe si plus de la moitié des autres joueurs la contestent
+        if ((e === "libre" || e === "connu") && (m.refus ? m.refus.has(id + c) : contre.length > autres / 2)) e = "refus";
         return { id, v, e, contre };
       });
       const bons = l.filter((x) => x.e === "connu" || x.e === "libre");
