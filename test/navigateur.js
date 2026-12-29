@@ -241,6 +241,27 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       await b.click("#menu"); await b.click("#partir"); await b.waitForSelector("#bacCreer"); await c.context().setOffline(true); await c.waitForTimeout(300); await c.context().setOffline(false);
       await a.click("#logo"); await a.click("#partir"); await a.click("#ongletQuiz"); await a.waitForSelector("#jouer");
     },
+    // mini-bac à thèmes choisis, avec un téléphone
+    async themes() {
+      const a = await ouvre("Awa"), b = await ouvre("Léo", 360, 780);
+      await a.click("#ongletBac"); await a.click("#bacCreer"); const code = await a.textContent(".code"); await b.fill("#code", code); await b.click("#rejoindre button"); await a.waitForSelector("text=2 joueurs sur 10");
+      assert.equal(await a.locator('[data-theme]').count(), 63); assert.equal(await a.locator('[data-theme][aria-pressed="true"]').count(), 9); await b.waitForSelector(".lus li >> nth=8");
+      await a.click("#thVide"); await a.waitForSelector("text=Choisissez vos thèmes"); assert.ok(await a.isDisabled("#bacLancer"));
+      for (const t of ["t4", "t50", "animal", "t20", "t13"]) { await a.click(`[data-theme="${t}"]`); await a.waitForSelector(`[data-theme="${t}"][aria-pressed="true"]`); }
+      assert.ok(await a.$eval("#listeThemes", (x) => x.scrollTop) > 0, "la liste reste où elle était"); await a.click('[data-theme="t13"]'); await b.waitForFunction(() => document.querySelectorAll(".lus li").length === 4);
+      await photo(a, "themes-salle", true); await photo(b, "themes-salle-mobile", true); await large(b, "thèmes");
+      await a.click("#thHasard"); await a.waitForSelector("text=9 thèmes sur 12"); await a.click("#thVide"); for (const t of ["t4", "t50", "animal", "t20"]) await a.click(`[data-theme="${t}"]`); await a.waitForSelector("text=4 thèmes sur 12");
+      await a.click('[data-lettres="3"]'); await a.click("#bacLancer");
+      for (let i = 1; i <= 3; i++) {
+        await Promise.all([a, b].map((p) => p.waitForSelector("#bacForm"))); await a.waitForSelector(`text=Lettre ${i} sur 3`); const l = await a.textContent(".bacTete .lettre");
+        for (const [p, x] of [[b, "léo répond autre chose"], [a, "awa n'a rien vu, monsieur l'agent, promis juré"]]) for (let k = 0; k < 4; k++) await p.fill(`[data-bac="${k}"]`, `${l}${x} ${k}`);
+        if (i === 1) { await photo(a, "themes-jeu"); await photo(b, "themes-jeu-mobile", true); await large(b, "jeu à thèmes"); }
+        await a.click("#bacFini"); await b.waitForSelector(".categories"); assert.equal(await b.locator(".categories section").count(), 4);
+        if (i === 1) { await photo(a, "themes-correction", true); await photo(b, "themes-correction-mobile", true); await large(b, "correction à thèmes"); }
+        for (const p of [a, b]) await p.click("#bacPret");
+      }
+      await a.waitForSelector("#bacEncore"); await photo(a, "themes-fin", true); await large(b, "fin à thèmes"); await a.click("#bacEncore"); await a.waitForSelector("text=4 thèmes sur 12");
+    },
     // défi du jour, série, récompense, classement, face à face et contours
     async defi() {
       const a = await ouvre(""), b = await ouvre("", 390, 844), k = Date.now().toString(36).slice(-5);

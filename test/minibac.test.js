@@ -118,3 +118,17 @@ test("mini-bac : deux vrais mots différents ne sont jamais confondus, une faute
   for (const [c, a, b] of [["metier", "chaseur", "Chasseur"], ["metier", "chanteuse", "chanteur"], ["metier", "électrisien", "Électricien"], ["metier", "plombié", "plombier"], ["animal", "elefant", "éléphant"], ["fruit", "bananne", "banane"]]) assert.ok(memes(c, a, b) && memes(c, b, a), a + "/" + b);
   assert.ok(require("../banque/minibac/refus.json").sport.includes("vélo") && MOTS.sport.includes("cyclisme"));
 });
+
+test("mini-bac : l'hôte choisit les thèmes, les phrases sont acceptées", async () => {
+  assert.equal(R.THEMES.length, 63); assert.equal(new Set(R.THEMES.map((t) => t[0])).size, 63); assert.equal(new Set(R.THEMES.map((t) => t[1])).size, 63);
+  const B = creer({ durees: { annonce: 5, arret: 5 } }), j = (i) => { const w = { pair: "h" + i, readyState: 1, l: [], send: (m) => { const x = JSON.parse(m); w.l.push(x); if (x.e) w.e = x.e; }, dit: (a, m) => B.recoit(w, { a, ...m }) }; return w; }, [a, b] = [j(0), j(1)];
+  a.dit("cree", { n: "A", themes: ["t0", "t0", "nimporte", "constructor", 5] }); await pause(60); assert.deepEqual(a.e.themes, ["t0"]); b.dit("entre", { code: a.e.code, n: "B" });
+  a.dit("lancer"); await pause(60); assert.equal(a.e.phase, "attente"); assert.ok(a.l.some((x) => /au moins 3 thèmes/.test(x.erreur)));
+  b.dit("theme", { id: "t1" }); a.dit("theme", { id: "t6" }); a.dit("theme", { id: "animal" }); a.dit("theme", { id: "t9" }); a.dit("theme", { id: "t0" }); a.dit("theme", {}); await pause(60); assert.deepEqual(b.e.themes, ["t6", "animal", "t9"]);
+  a.dit("regle", { themes: R.THEMES.map((t) => t[0]) }); await pause(60); assert.equal(a.e.themes.length, 12); a.dit("regle", { themes: ["t6", "animal", "t9"] });
+  a.dit("lancer"); await pause(80); const s = B.parties.get(a.e.code); s.manche.lettre = "M"; assert.equal(a.e.brouillon.length, 3); a.dit("theme", { id: "t3" });
+  const longue = "Mon entraîneur m'a dit que je suis déjà parfait comme ça, merci bien";
+  b.dit("ecrit", { rep: ["ma basket est cassée", "Mouton", "Il ronfle"] }); a.dit("fini", { rep: [longue, "mouton", "Ma mère ne l'aime pas"] }); await pause(80);
+  assert.equal(a.e.phase, "correction"); assert.deepEqual(a.e.rep.h0.map((x) => x.p), [2, 1, 2]); assert.deepEqual(a.e.rep.h1.map((x) => [x.e, x.p]), [["libre", 2], ["connu", 1], ["lettre", 0]]); assert.equal(a.e.rep.h0[0].v, longue);
+  b.dit("conteste", { id: "h0", c: 2 }); b.dit("conteste", { id: "h0", c: 3 }); await pause(60); assert.equal(a.e.rep.h0[2].e, "refus"); a.dit("sort"); b.dit("sort");
+});
