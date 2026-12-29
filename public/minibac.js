@@ -8,10 +8,83 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
   const reglages = () => ({ lettres: LETTRES.includes(moi.lettres) ? moi.lettres : 5, temps: TEMPS.includes(moi.temps) ? moi.temps : 180, ouverte: moi.ouverte, ...(Array.isArray(moi.themes) && { themes: moi.themes }) });
   const choix = (r) => segments("Nombre de lettres", "lettres", LETTRES.map((n) => [n, n]), r.lettres) + segments("Temps maximum par lettre", "temps", TEMPS.map((t) => [t, `${t / 60} min`]), r.temps) + visibilite(r.ouverte);
   const CLASSIQUES = COLONNES.map(([c]) => c), titres = () => e.themes.map((t) => TITRES[t]), avecPhrases = () => e.themes.some(libre);
-  // la liste où l'hôte coche les thèmes de la partie
-  const themes = () => `<fieldset class="themes"><legend>Thèmes de la partie</legend><p class="petit" role="status">${e.themes.length < MINT ? `Choisissez au moins ${MINT} thèmes (${e.themes.length} pour l'instant).` : `${pl(e.themes.length, "thème")} sur ${MAXT} au plus.`}</p>
-    <div class="rang"><button class="bouton clair" id="thClassiques" type="button">Classiques</button><button class="bouton clair" id="thHasard" type="button">Au hasard</button><button class="bouton clair" id="thVide" type="button" ${e.themes.length ? "" : "disabled"}>Tout décocher</button></div>
-    <div class="listeThemes" id="listeThemes">${THEMES.map(([c, t]) => `<button type="button" id="th-${c}" data-theme="${c}" aria-pressed="${e.themes.includes(c)}">${esc(t)}</button>`).join("")}</div></fieldset>`;
+  // tuiles à cocher : titre court et dessin ; le titre complet s'affiche pendant la partie
+  const TUILES = Object.fromEntries(`prenom|Prénom|personne
+lieu|Pays ou ville|geo
+fruit|Fruit ou légume|pomme
+metier|Métier|valise
+sport|Sport|sport
+celebrite|Célébrité|etoile
+marque|Marque|etiquette
+anatomie|Anatomie|oeil
+animal|Animal|patte
+t0|Petit orteil cogné|pied
+t1|Prénom oublié|personne
+t2|Cadeau détesté|cadeau
+t3|Croiser son ex|brise
+t4|Arrêté par la police|badge
+t5|Message à la mauvaise personne|enveloppe
+t6|Excuse pour ne pas aller au sport|haltere
+t7|Fuir un rencard|sortie
+t8|Retard au travail|horloge
+t9|Rupture ridicule|brise
+t10|À ne pas dire à un enterrement|tombe
+t11|À ne pas crier en avion|avion
+t12|Pire cadeau à belle-maman|cadeau
+t13|Tatouage sur le front|plume
+t14|Mauvais oreiller|lit
+t15|Sac de grand-mère|sac
+t16|Pensées du chat|chat
+t17|Invasion de zombies|crane
+t18|Pouvoir inutile|myth
+t19|Un alien en France|ovni
+t20|Groupe de rock raté|mus
+t21|Glace invendable|glace
+t22|Titre de ta vie|livre
+t23|Ta loi de président|hist
+t24|Convaincre le videur|cle
+t25|Message à 3 h du matin|enveloppe
+t26|Réveil gueule de bois|verre
+t27|Viré d'une soirée|sortie
+t28|Pire phrase de drague|coeur
+t29|Détail qui fait fuir|loupe
+t30|Prénom de l'ex|bulle
+t31|Excuse pour ne pas rembourser|piece
+t32|Ce que personne n'avoue|cadenas
+t33|À cacher aux parents|oeil
+t34|Métier et beaux-parents|valise
+t35|Patron croisé en boîte|cravate
+t36|Surnom à éviter|etiquette
+t37|Au lit et au travail|lit
+t38|Défaut d'un joueur|personne
+t39|Chambre pas rangée|maison
+t40|Phrase des parents|bulle
+t41|Bêtise sans les parents|bombe
+t42|Vase de mamie cassé|vase
+t43|Excuse pour les légumes|carotte
+t44|Père Noël coincé|sapin
+t45|Potion de sorcière|sci
+t46|Animal professeur|patte
+t47|Vie secrète des jouets|cube
+t48|À bannir de la pizza|pizza
+t49|Nom de dragon|flamme
+t50|Si le chien parlait|os
+t51|Sous le lit du monstre|fantome
+t52|Se coucher plus tard|lune
+t53|Papi sans téléphone|tel`.split("\n").map((l) => { const [c, t, d] = l.split("|"); return [c, [t, d]]; }));
+  const TEINTES = Object.values(COULEUR), tuile = (c, i, tag, attr) => `<${tag} ${attr} style="--c:${TEINTES[(i * 5) % TEINTES.length]}" title="${esc(TITRES[c])}">${embleme.bac(TUILES[c][1])}<span>${esc(TUILES[c][0])}</span></${tag}>`;
+  const choisis = () => { if (e) return e.themes; const l = Array.isArray(moi.themes) ? moi.themes.filter((t) => TITRES[t]) : []; return Array.isArray(moi.themes) ? l : CLASSIQUES; };
+  // comme les catégories du quiz : on touche une tuile pour la cocher
+  const themes = () => { const l = choisis(); return `<section class="cats themesBac" aria-labelledby="titreThemes"><div class="catsTete"><h2 id="titreThemes">Thèmes <span id="nbThemes">${l.length}/${MAXT}</span></h2><span><button type="button" class="lien" id="thClassiques">Classiques</button><button type="button" class="lien" id="thHasard">Au hasard</button><button type="button" class="lien" id="thVide">Aucun</button></span></div>
+    <p class="petit">Touchez ceux que vous voulez jouer, de ${MINT} à ${MAXT}.</p><div class="mosaique">${THEMES.map(([c], i) => tuile(c, i, "button", `type="button" id="th-${c}" data-theme="${c}" aria-pressed="${l.includes(c)}"`)).join("")}</div></section>`; };
+  // la barre du bas reste visible pendant qu'on choisit
+  const barre = (id, texte, pret = true) => { const n = choisis().length; return `<div class="barreBac"><div class="cadre"><span id="barreNb">${n < MINT ? `Encore ${pl(MINT - n, "thème")} à choisir` : pl(n, "thème")}</span><button class="bouton fort" id="${id}" type="button" ${pret && n >= MINT ? "" : "disabled"}>${texte}</button></div></div>`; };
+  function change(l) {
+    if (e) return dis("regle", { themes: l });
+    moi.themes = l; garde("moi", moi);
+    document.querySelectorAll("[data-theme]").forEach((b) => b.setAttribute("aria-pressed", l.includes(b.dataset.theme)));
+    $("#nbThemes").textContent = `${l.length}/${MAXT}`; $(".barreBac").outerHTML = barre("bacCreer", "Créer une partie");
+  }
   const hasard = () => { const l = THEMES.map(([c]) => c); for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; } return l.slice(0, 9); };
   const regles = `<section class="regles"><h2>Comment jouer</h2><p>Une lettre est tirée. Trouvez une réponse qui commence par cette lettre pour chaque thème : un mot, ou une phrase pour les thèmes à imaginer.</p><p>Dès qu'un joueur a tout rempli, le jeu s'arrête pour tous et les réponses s'affichent.</p>
     <p>L'hôte choisit les thèmes avant de lancer : de ${MINT} à ${MAXT}, parmi ${THEMES.length}.</p>
@@ -21,8 +94,8 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
 
   function accueil(erreur = "") {
     enJeu(false); nomVue("bac");
-    vue.innerHTML = `<div class="cadre haut">${Minibac.onglets("bac")}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, les thèmes que vous choisissez, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
-      <div class="prepare"><section class="panneau">${identite()}${choix(reglages())}<button class="bouton fort" id="bacCreer" type="button">Créer une partie</button><p class="erreur" id="erreur" role="alert">${esc(erreur)}</p></section><div class="panneau">${regles}</div></div></div>
+    vue.innerHTML = `<div><div class="cadre haut">${Minibac.onglets("bac")}<h1>Mini-bac</h1><p class="sousTitre">Une lettre, les thèmes que vous choisissez, de deux à dix joueurs. Le premier qui finit arrête tout le monde.</p>
+      <div class="prepare"><section class="panneau">${identite()}${choix(reglages())}<p class="erreur" id="erreur" role="alert">${esc(erreur)}</p></section><div class="panneau">${regles}</div>${themes()}</div></div>${barre("bacCreer", "Créer une partie")}</div>
       <div class="cadre deux">${rejoindre}<section><h2>Parties ouvertes</h2><ul class="liste" id="ouvertes"><li>Connexion en cours…</li></ul></section></div>`;
     apresEntree();
   }
@@ -67,10 +140,9 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
   // redessine sans perdre le bouton sélectionné au clavier
   function remplace(html, neuf) {
     if (!neuf && remplace.h === html) return;
-    const f = document.activeElement, sel = f?.dataset?.conteste ? `[data-conteste="${f.dataset.conteste}"]` : f?.id && vue.contains(f) ? "#" + f.id : null, inviter = $("#inviter")?.innerHTML, defile = $("#listeThemes")?.scrollTop;
+    const f = document.activeElement, sel = f?.dataset?.conteste ? `[data-conteste="${f.dataset.conteste}"]` : f?.id && vue.contains(f) ? "#" + f.id : null, inviter = $("#inviter")?.innerHTML;
     remplace.h = html; vue.innerHTML = `<div id="bacEcran">${html}</div>`;
     if (!neuf && inviter && $("#inviter")) $("#inviter").innerHTML = inviter;
-    if (defile && $("#listeThemes")) $("#listeThemes").scrollTop = defile;
     if (sel && !neuf) $(sel)?.focus({ preventScroll: true });
   }
   function tic() {
@@ -85,9 +157,9 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     const hote = e.hote === e.moi, n = e.js.length;
     return `<section class="scene"><div class="titre"><p>Mini-bac, ${e.ouverte ? "partie ouverte" : "partie fermée"}, code</p><div class="code">${esc(e.code)}</div><p>${e.ouverte ? "Tout le monde peut entrer depuis l'accueil, ou avec ce code." : "Seules les personnes qui ont ce code ou le lien peuvent entrer."}</p></div></section>
     <div class="cadre foules"><h2>${pl(n, "joueur")} sur ${MAX}</h2><ul class="jetons">${e.js.map((j) => `<li class="${j.id === e.moi ? "moi" : ""} ${j.la ? "" : "parti"}">${p(j)}<span>${esc(j.n)}${j.id === e.hote ? "<small>Hôte</small>" : ""}</span></li>`).join("")}</ul></div>
-    <div class="cadre salle">${hote ? `<section>${themes()}${choix(e)}</section>` : `<section><h2>${e.lettres} lettres, ${e.temps / 60} minutes au plus par lettre</h2><p><b>${pl(e.themes.length, "thème")}</b> choisis par l'hôte :</p><ul class="listeThemes lus">${titres().map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>`}${regles}
-    <section class="actions">${hote ? `<button class="bouton fort" id="bacLancer" type="button" ${n > 1 && e.themes.length >= MINT ? "" : "disabled"}>${e.themes.length < MINT ? "Choisissez vos thèmes" : n > 1 ? `Lancer la partie à ${n}` : "En attente d'un adversaire"}</button>` : "<p><b>L'hôte règle la partie et la lance.</b></p>"}
-    <div class="rang"><button class="bouton clair" id="copierLien" type="button">Copier le lien d'invitation</button><button class="bouton clair" id="copier" type="button">Copier le code</button><button class="bouton clair" id="quitter" type="button">Quitter la partie</button></div><div id="inviter"></div></section></div>`;
+    <div class="cadre salle">${hote ? `<section>${choix(e)}</section>` : `<section><h2>${e.lettres} lettres, ${e.temps / 60} minutes au plus par lettre</h2><p><b>${pl(e.themes.length, "thème")}</b> choisis par l'hôte :</p><ul class="mosaique lus">${e.themes.map((c) => tuile(c, THEMES.findIndex((t) => t[0] === c), "li", "")).join("")}</ul></section>`}${regles}${hote ? themes() : ""}
+    <section class="actions">${hote ? "" : "<p><b>L'hôte règle la partie et la lance.</b></p>"}
+    <div class="rang"><button class="bouton clair" id="copierLien" type="button">Copier le lien d'invitation</button><button class="bouton clair" id="copier" type="button">Copier le code</button><button class="bouton clair" id="quitter" type="button">Quitter la partie</button></div><div id="inviter"></div></section></div>${hote ? barre("bacLancer", n > 1 ? `Lancer la partie à ${n}` : "En attente d'un adversaire", n > 1) : ""}`;
   }
   function tirage() { remplace(`<div class="cadre etroit tirage" role="status"><p>Lettre ${e.i} sur ${e.lettres}</p><div class="lettre">${e.lettre}</div><p>${moiJ()?.joue ? "Préparez-vous." : "Vous jouerez à la prochaine lettre."}</p></div>`, true); bip(440); }
   function patience() { remplace(`<div class="cadre etroit tirage" role="status"><p>Lettre ${e.i} sur ${e.lettres}</p><div class="lettre">${e.lettre}</div><p>La lettre est en cours. Vous jouerez à la prochaine.</p><b id="bacTemps"></b></div><div class="cadre" id="bacSuivi"></div>`, true); }
@@ -161,9 +233,9 @@ const Minibac = ({ $, vue, esc, pastille, moi, garde, profil, annonce, bip, enJe
     if (d.lettres) return regle({ lettres: +d.lettres }), true;
     if (d.temps) return regle({ temps: +d.temps }), true;
     if (d.ouverte && ($("#bacCreer") || e)) return regle({ ouverte: d.ouverte === "true" }), true;
-    if (d.theme) { if (e.themes.length >= MAXT && !e.themes.includes(d.theme)) annonce(`${MAXT} thèmes au plus. Décochez-en un d'abord.`); else dis("theme", { id: d.theme }); return true; }
+    if (d.theme) { const l = choisis(), oui = l.includes(d.theme); if (l.length >= MAXT && !oui) annonce(`${MAXT} thèmes au plus. Décochez-en un d'abord.`); else if (e) dis("theme", { id: d.theme }); else change(oui ? l.filter((t) => t !== d.theme) : [...l, d.theme]); return true; }
     if (d.conteste) { const [id, c] = d.conteste.split("/"); return dis("conteste", { id, c: +c }), true; }
-    const f = { bacCreer: () => ouvre("cree", reglages()), bacLancer: () => dis("lancer"), bacPret: () => dis("pret"), bacPause: () => dis("pause"), bacEncore: () => dis("encore"), ongletBac: () => accueil(), thClassiques: () => dis("regle", { themes: CLASSIQUES }), thHasard: () => dis("regle", { themes: hasard() }), thVide: () => dis("regle", { themes: [] }) }[b.id];
+    const f = { bacCreer: () => ouvre("cree", reglages()), bacLancer: () => dis("lancer"), bacPret: () => dis("pret"), bacPause: () => dis("pause"), bacEncore: () => dis("encore"), ongletBac: () => accueil(), thClassiques: () => change(CLASSIQUES), thHasard: () => change(hasard()), thVide: () => change([]) }[b.id];
     if (f) f();
     return !!f;
   }
