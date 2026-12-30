@@ -49,7 +49,7 @@ let finAnnonce;
 const annonce = (t) => { $("#annonce").textContent = t; clearTimeout(finAnnonce); finAnnonce = setTimeout(() => ($("#annonce").textContent = ""), 4500); };
 
 /* ---------- plateau ---------- */
-const pupitre = (p, tag = "div", attr = "") => `<${tag} ${attr} class="pupitre ${p.vide ? "vide" : ""} ${p.moi ? "moi" : ""} ${p.parti ? "parti" : ""} ${p.humeur || ""}"><div class="boite">${pastille(p.av || 0, p.vide ? "" : p.n, p.ph, p.cd)}<b>${esc(p.n)}</b><span class="gros">${esc(p.score)}</span><small>${esc(p.note || "")}</small>${p.dit ? `<q title="${esc(p.dit)}">${txt(p.dit)}</q>` : ""}</div></${tag}>`;
+const pupitre = (p, tag = "div", attr = "") => `<${tag} ${attr} class="pupitre ${p.vide ? "vide" : ""} ${p.moi ? "moi" : ""} ${p.parti ? "parti" : ""} ${p.humeur || ""}"><div class="boite">${pastille(p.av || 0, p.vide ? "" : p.n, p.ph, p.cd)}<b>${esc(p.n)}</b>${p.score === null ? "" : `<span class="gros">${esc(p.score)}</span>`}<small>${esc(p.note || "")}</small>${p.dit ? `<q title="${esc(p.dit)}">${txt(p.dit)}</q>` : ""}</div></${tag}>`;
 const scene = (titre, ps, compact) => `<section class="scene ${compact ? "compact" : ""}">${titre ? `<div class="titre">${titre}</div>` : ""}${ps.length ? `<div class="pupitres">${ps.map((p) => pupitre(p)).join("")}</div>` : ""}</section>`;
 const escalier = (n, actif = true) => `<fieldset><legend>Niveau <span id="nomNiveau">${n} : ${NIVEAUX[n - 1]}</span></legend><div class="escalier">${NIVEAUX.map((x, i) => `<button type="button" data-niveau="${i + 1}" class="${i + 1 < n ? "sous" : ""}" aria-pressed="${i + 1 === n}" aria-label="Niveau ${i + 1}, ${x}" ${actif ? "" : "disabled"}>${i + 1}</button>`).join("")}</div></fieldset>`;
 const segments = (titre, nom, choix, actuel, classe = "") => `<fieldset><legend>${titre}</legend><div class="modes ${classe}">${choix.map(([v, t]) => `<button type="button" data-${nom}="${v}" aria-pressed="${String(v) === String(actuel)}">${t}</button>`).join("")}</div></fieldset>`;
@@ -71,16 +71,16 @@ let vueActuelle = "";
 const identite = () => `${etat.moi ? `<div class="identite">${pastille(etat.moi.couleur, etat.moi.pseudo, etat.moi.photo, etat.moi.cadre)}<b>${esc(etat.moi.pseudo)}</b><button class="lien" id="versCompte" type="button">${etat.moi.photo ? "Changer ma photo" : "Ajouter ma photo"}</button></div>` : `<label class="champ"><span>Votre pseudo</span><input id="pseudo" maxlength="14" autocomplete="nickname" value="${esc(moi.n)}" placeholder="Ex. Camille"></label>`}`;
 const rejoindre = `<section><h2>Rejoindre avec un code</h2><form id="rejoindre" class="rang"><input id="code" maxlength="5" placeholder="ABCD" aria-label="Code de la partie" autocomplete="off" autocapitalize="characters"><button class="bouton">Rejoindre</button></form></section>`;
 const niveauxEnigme = (n) => `<fieldset class="enigmes"><legend>Niveau</legend>${[1, 2, 3].map((i) => `<button type="button" data-enigme="${i}" aria-pressed="${i === n}"><b>${i}</b><span><strong>${ENIGMES[i][0]}</strong><span>${ENIGMES[i][3]}</span><small>${ENIGMES[i][1]} énigmes, ${ENIGMES[i][2]} chacune</small></span></button>`).join("")}</fieldset>`;
-const REGLES_ENIGME = '<ul class="liste reglesEnigme"><li><span>Réponse juste, tout de suite</span><b>100 points</b></li><li><span>Indice demandé</span><b>environ 25 points de moins</b></li><li><span>Mauvaise réponse : vous pouvez réessayer</span><b>environ 10 points de moins</b></li></ul>';
+const REGLES_ENIGME = '<ul class="liste reglesEnigme"><li><span>Réponse juste, tout de suite</span><b>100 points</b></li><li><span>Indice demandé</span><b>environ 25 points de moins</b></li><li><span>Mauvaise réponse</span><b>0 point</b></li><li><span>Une seule réponse par énigme</span><b>corrigé à la fin</b></li></ul>';
 const nomNiveau = (p) => (p.opts?.enigme ? ENIGMES[p.opts.enigme][0] : NIVEAUX[p.niveau - 1]);
 function accueil(erreur = "") {
   enJeu(false); vueActuelle = "accueil"; document.body.style.removeProperty("--fondJeu");
-  const en = moi.jeu === "enigmes"; if (en && !moi.mode) moi.mode = 1;
+  const en = moi.jeu === "enigmes"; 
   vue.innerHTML = `<div class="cadre haut">${Minibac.onglets(en ? "enigmes" : "quiz")}${en ? '<h1>Énigmes</h1><p class="sousTitre">Trois niveaux très différents. Seul ou à plusieurs, avec un indice si vous êtes bloqué.</p>' : `<h1>Vingt questions, dix niveaux, toute la culture générale</h1><p class="sousTitre">Seul, entre amis ou jusqu'à cent joueurs. Une explication après chaque réponse.</p>
   <section class="jour" id="jour" aria-label="Aujourd'hui" ${etat.comptes ? "" : "hidden"}></section>`}
   <div class="prepare"><section class="panneau">
     ${identite()}
-    ${segments("Mode de jeu", "mode", en ? MODES.slice(1) : MODES, moi.mode, "grille")}
+    ${segments("Mode de jeu", "mode", MODES, moi.mode, "grille")}
     <p class="petit" id="aideMode"></p>
     <div class="champ" id="zoneFoule"><label for="foule">Nombre de joueurs, de ${MIN_FOULE} à ${MAX_FOULE}</label><div class="foule"><input type="range" id="foule" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}"><input type="number" id="fouleNb" min="${MIN_FOULE}" max="${MAX_FOULE}" value="${moi.foule}" inputmode="numeric" aria-label="Nombre de joueurs"></div></div>
     ${en ? "" : typeReponse(moi.libre)}<div id="zoneAcces">${visibilite(moi.ouverte)}</div>
@@ -98,7 +98,8 @@ function majAccueil() {
   appuie("mode", moi.mode); appuie("libre", moi.libre); appuie("ouverte", moi.ouverte);
   $("#zoneAcces").hidden = moi.mode < 2; $("#zoneFoule").hidden = moi.mode !== 5;
   const en = moi.jeu === "enigmes"; appuie("enigme", moi.enigme);
-  $("#aideMode").textContent = moi.mode ? "" : "Sans chronomètre et sans points. Après chaque question, on vous explique la bonne réponse et pourquoi les autres sont fausses.";
+  if ($(".reglesEnigme")) $(".reglesEnigme").hidden = !moi.mode;
+  $("#aideMode").textContent = moi.mode ? "" : en ? "Sans chronomètre et sans points. Vous savez tout de suite si c'est juste, vous pouvez réessayer, et la solution est expliquée." : "Sans chronomètre et sans points. Après chaque question, on vous explique la bonne réponse et pourquoi les autres sont fausses.";
   majNiveau(moi.niveau); majCats(moi.cats);
   const r = records[en ? "e" + moi.enigme : moi.niveau];
   $("#record").textContent = moi.mode !== 1 ? "" : r ? `Votre record à ce niveau : ${r.p} points, ${r.b}/${en ? ENIGMES[moi.enigme][1] : NB}.` : "Pas encore de record à ce niveau.";
@@ -400,7 +401,7 @@ function pose() {
   p.phase = "pose"; p.debut = performance.now() - (p.avance || 0);
   p.malus = 0; p.indice = false;
   vueActuelle = "jeu"; document.body.style.setProperty("--fondJeu", COULEUR[q.d] || "#5b4a78");
-  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${q.d === "enigme" ? "" : embleme(q.d)}${esc(DOMAINES[q.d] || "Énigme")}</span><span>${p.opts.enigme ? `Niveau ${p.opts.enigme}, ${nomNiveau(p).toLowerCase()}` : p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme ? "" : p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${taille(p.opts)}</span></div>
+  vue.innerHTML = `<div class="plateau"><div class="cadre jeu"><div class="info"><span class="domaine">${q.d === "enigme" ? "" : embleme(q.d)}${esc(DOMAINES[q.d] || "Énigme")}</span><span>${p.opts.enigme ? `${p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme}, ${nomNiveau(p).toLowerCase()}` : p.defi ? "Défi du jour, niveau" : p.entraine ? "Entraînement, niveau" : "Niveau"} ${p.opts.enigme ? "" : p.defi ? (p.i >> 1) + 1 : p.niveau}</span><span>Question ${p.i + 1}/${taille(p.opts)}</span></div>
   ${p.entraine ? "" : '<div class="temps"><span><i></i></span><b id="secondes"></b></div>'}${q.theme ? `<p class="theme">${esc(q.theme)}</p>` : ""}<h2 class="question ${q.q.length > 190 ? "longue" : ""} ${q.fig || q.figs ? "courte" : ""}">${txt(q.q)}</h2>
   ${q.fig ? `<div class="figure" style="max-width:${Figures.largeur(q.fig)}px">${Figures.enonce(q.fig)}</div>` : ""}
   ${q.libre ? `<form id="ecrit" class="ecrit"><input id="reponse" maxlength="60" aria-label="Votre réponse" placeholder="${"nb" in q.libre ? "Écrivez un nombre" : "Écrivez votre réponse"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="bouton fort" id="valider">Valider</button><button class="bouton clair" id="passer" type="button">Passer</button></form>${q.indice ? '<div class="aideEnigme"><button class="lien" id="indice" type="button">Voir un indice</button><p id="essai" role="status"></p></div>' : ""}`
@@ -466,11 +467,13 @@ function montreTemps(p, reste, s) {
   z.classList.toggle("fin", p.phase === "pose" && reste < 0.25); z.classList.toggle("fait", p.phase !== "pose");
   if (z.lastChild.textContent !== texte) z.lastChild.textContent = texte;
 }
-// énigmes : une mauvaise réponse n'arrête pas la recherche, elle coûte seulement des points
+// énigmes : une seule réponse, et rien ne dit si elle est juste avant les résultats.
+// En entraînement, on le sait tout de suite et on peut réessayer.
+const secret = (p) => !!p.opts.enigme && !p.entraine;
 function essaie(v) {
   const p = partie, q = p?.qs[p.i];
-  if (!q?.indice || p.phase !== "pose" || Regles.juste(q, [v, 0])) return repond(v);
-  p.malus += 0.08; $("#essai").textContent = `« ${v} » n'est pas la bonne réponse. Cherchez encore.`; $("#reponse").select(); bip(220);
+  if (!q?.indice || !p.entraine || p.phase !== "pose" || Regles.juste(q, [v, 0])) return repond(v);
+  $("#essai").textContent = `« ${v} » n'est pas la bonne réponse. Cherchez encore.`; $("#reponse").select(); bip(220);
 }
 function indice() {
   const p = partie, q = p?.qs[p.i];
@@ -496,6 +499,7 @@ function revele() {
   p.phase = "vu";
   vues.delete(q.k); vues.add(q.k); if (vues.size > 12000) vues.delete(vues.values().next().value);
   garde("vues2", [...vues]);
+  if (secret(p)) return avance();
   $(".choix")?.classList.add("lu"); $("#ecrit")?.classList.add(ok ? "juste" : "faux");
   document.querySelectorAll("[data-choix]").forEach((b) => { const i = +b.dataset.choix; b.disabled = true; b.classList.remove("pris"); if (i === q.bon) b.classList.add("juste"); else if (i === c) b.classList.add("faux"); });
   const e = q.e, pts = points(q, p.rep[p.i]);
@@ -504,7 +508,7 @@ function revele() {
   $("#suite").className = `suite vu ${ok ? "ok" : "non"} ${p.entraine ? "lecon" : ""}`;
   $("#suite").innerHTML = p.entraine ? `<div class="leconTete"><b class="verdict">${verdict}</b>${bouton}</div>${lecon(q, e, c)}` : `<div><b class="verdict">${verdict}</b><p>${txt(e.court)}</p>${salle ? '<p class="petit" id="quiPause"></p>' : ""}</div>${bouton}`;
   // réponse écrite fausse : le serveur explique aussi ce que le joueur a écrit
-  if (p.entraine && !ok && typeof c === "string") { const i = p.i; api("lecon", { s: p.graine, l: p.niveau, o: p.opts, i, rep: c }).then((x) => { if (partie === p && p.i === i && p.phase === "vu") $("#suite .colonnes").outerHTML = lecon(q, x, c); }).catch(() => {}); }
+  if (p.entraine && !p.opts.enigme && !ok && typeof c === "string") { const i = p.i; api("lecon", { s: p.graine, l: p.niveau, o: p.opts, i, rep: c }).then((x) => { if (partie === p && p.i === i && p.phase === "vu") $("#suite .colonnes").outerHTML = lecon(q, x, c); }).catch(() => {}); }
   bip(...(ok ? [523, 784] : [220, 165]));
   majJeu();
   // à plusieurs : le temps de lire l'explication, ou moins si tout le monde appuie sur Suivant
@@ -529,10 +533,10 @@ function avance() {
 function majJeu() {
   const p = partie, z = $("#sc");
   if (!z || p.phase === "fin") return;
-  const vu = p.phase === "vu", n = p.i + (vu ? 1 : 0);
+  const vu = p.phase === "vu", cache = secret(p), n = cache ? 0 : p.i + (vu ? 1 : 0);
   const html = p.eux.length > 4 ? classement(p, n, vu) : scene("", p.eux.map((j) => {
     const r = reponses(j)[p.i], ok = Regles.juste(p.qs[p.i], r);
-    return { ...j, dit: vu && p.eux.length > 1 ? aDit(j, p.i) : "", score: total(j, n), parti: !present(j), humeur: vu ? (ok ? "gagne" : "perd") : "", note: !present(j) ? "Déconnecté" : vu ? `+${gain(j, p.i)}` : r ? "A répondu" : "Réfléchit" };
+    return { ...j, dit: vu && p.eux.length > 1 ? aDit(j, p.i) : "", score: cache ? null : total(j, n), parti: !present(j), humeur: vu ? (ok ? "gagne" : "perd") : "", note: !present(j) ? "Déconnecté" : vu ? `+${gain(j, p.i)}` : r ? "A répondu" : "Réfléchit" };
   }), true);
   if (z.dataset.h !== html) { z.dataset.h = html; z.innerHTML = html; }
 }
@@ -541,7 +545,7 @@ const classe = (p, n) => p.eux.map((j) => ({ ...j, s: total(j, n) })).sort((a, b
 // à plus de quatre : son rang, les trois premiers et le nombre de réponses reçues
 function classement(p, n, vu) {
   const l = classe(p, n), je = l.find((j) => j.moi), la = p.eux.filter(present), fait = la.filter((j) => reponses(j).length > p.i).length;
-  return `<section class="scene compact"><div class="file"><p class="monRang"><b>${n ? rang(je.r) : "–"}</b><span>sur ${l.length}<small>${je.s} points</small></span></p>
+  return `<section class="scene compact"><div class="file"><p class="monRang"><b>${n ? rang(je.r) : "–"}</b><span>sur ${l.length}<small>${secret(p) ? "Points à la fin" : `${je.s} points`}</small></span></p>
     <ol class="tete3">${n ? l.slice(0, 3).map((j) => `<li class="${j.moi ? "moi" : ""}">${pastille(j.av, j.n, j.ph, j.cd)}<span><b>${esc(j.n)}</b><small>${j.s} points</small></span></li>`).join("") : ""}</ol>
     <p class="recues">${vu ? ((b) => `${b} bonne${b > 1 ? "s" : ""} réponse${b > 1 ? "s" : ""}`)(p.eux.filter((j) => gain(j, p.i) > 0).length) : `${fait}/${la.length} réponses reçues`}</p></div>${vu ? `<ol class="gains" aria-label="Points gagnés à cette question">${l.map((j) => ({ ...j, g: gain(j, p.i) })).sort((a, b) => b.g - a.g).map((j) => `<li class="${j.g ? "ok" : ""} ${j.moi ? "moi" : ""}"><span>${esc(j.n)}</span><b>+${j.g}</b><q>${txt(aDit(j, p.i))}</q></li>`).join("")}</ol>` : ""}</section>`;
 }
@@ -570,7 +574,7 @@ function resultats() {
   const p = partie, cl = classe(p, taille(p.opts)).map((j) => ({ ...j, b: bonnes(j) })), foule = cl.length > 4;
   const max = cl[0].s, gagnants = cl.filter((j) => j.s === max), je = cl.find((j) => j.moi), seul = cl.length === 1;
   const titre = seul ? `${je.b} sur ${taille(p.opts)}` : gagnants.length > 1 ? "Égalité" : gagnants[0].moi ? "Vous gagnez la manche" : `${gagnants[0].n} gagne la manche`;
-  const sous = p.entraine ? `Entraînement au niveau ${p.niveau}. Relisez les explications ci-dessous.` : p.defi ? `${je.s} points au défi du jour. Ils comptent pour le classement de la semaine et pour votre ligue.` : seul ? `${je.s} points au niveau ${p.opts.enigme || p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.opts.enigme || p.niveau}, ${nomNiveau(p).toLowerCase()}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
+  const sous = p.entraine ? `Entraînement au niveau ${p.opts.enigme || p.niveau}. Relisez les explications ci-dessous.` : p.defi ? `${je.s} points au défi du jour. Ils comptent pour le classement de la semaine et pour votre ligue.` : seul ? `${je.s} points au niveau ${p.opts.enigme || p.niveau}${p.record ? ", nouveau record" : ""}.` : `Niveau ${p.opts.enigme || p.niveau}, ${nomNiveau(p).toLowerCase()}. ${gagnants.length > 1 ? `${gagnants.length > 4 ? `${gagnants.length} joueurs` : gagnants.map((j) => j.n).join(" et ")} terminent à ${max} points.` : `${max} points et ${gagnants[0].b} bonnes réponses.`}${foule ? ` Vous êtes ${rang(je.r)} sur ${cl.length} avec ${je.s} points.` : ""}`;
   const s = salle, peut = s && joueurs().length >= 2;
   const actions = p.defi ? '<button class="bouton fort" id="versClassement" type="button">Voir le classement</button>' : !s ? `<button class="bouton fort" id="encore">${p.entraine ? "Continuer l'entraînement" : "Rejouer ce niveau"}</button>${(p.opts.enigme || p.niveau) < (p.opts.enigme ? 3 : 10) ? `<button class="bouton" id="monter">Passer au niveau ${(p.opts.enigme || p.niveau) + 1}</button>` : ""}`
     : s.hote ? `<button class="bouton fort" id="lancer" ${peut && (s.enigme || s.cats.length) ? "" : "disabled"}>${!s.enigme && !s.cats.length ? "Choisissez une catégorie" : peut ? "Lancer une autre manche" : "En attente d'un adversaire"}</button>` : "<p>L'hôte peut lancer une autre manche.</p>";
@@ -747,7 +751,7 @@ document.addEventListener("click", (e) => {
     reprendre: () => { if (flux) return etape(false); camera.close(); $("#fichier").click(); },
     retirePhoto: () => action("photo", { img: null }, () => { etat.moi.photo = null; return compte(); }),
     jouer: () => (moi.mode < 2 ? solo(moi.niveau, moi, !moi.mode) : entre(nouveauCode(), true)), lancer: lance, quitter: quitte, suivante: avance, passer: () => repond(-1),
-    encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => (partie.opts.enigme ? solo(1, { ...partie.opts, enigme: partie.opts.enigme + 1 }) : solo(partie.niveau + 1, partie.opts, partie.entraine)), indice,
+    encore: () => solo(partie.niveau, partie.opts, partie.entraine), monter: () => (partie.opts.enigme ? solo(1, { ...partie.opts, enigme: partie.opts.enigme + 1 }, partie.entraine) : solo(partie.niveau + 1, partie.opts, partie.entraine)), indice,
     ongletQuiz: () => change("quiz"), ongletEnigmes: () => change("enigmes"),
     copier: () => copie(salle?.code || bac.code(), "Code copié."), copierLien: () => copie(`${location.origin}/#${salle?.code || bac.code()}`, "Lien copié."),
     versCompte: () => { creation = !etat.moi; compte(); }, versAccueil: () => accueil(), versDefi: defi, versClassement: () => { if (partie) quitte(); pageClassement(); }, pret, pause,

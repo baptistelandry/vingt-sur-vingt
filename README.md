@@ -8,7 +8,7 @@ Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut
 
 Le mini-bac se joue de deux à dix : une lettre, de trois à douze thèmes choisis par l'hôte (les neuf catégories classiques et 54 thèmes à phrase libre, dans `public/minibac-regles.js`), et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots clairement hors sujet sont refusés d'office (`outils/minibac-tri.txt`). Toute autre réponse compte, sauf si plus de la moitié des autres joueurs la contestent.
 
-Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Près de 1 200 énigmes sont écrites, et celles déjà vues sur l'appareil ne reviennent pas tant qu'il en reste d'inédites. Aux niveaux pièges et expert, une partie est fabriquée par le programme, qui prend le relais quand le stock est épuisé.
+Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice. On donne une seule réponse par énigme et la correction n'arrive qu'aux résultats, sauf en entraînement, où l'on sait tout de suite et où l'on peut réessayer. Près de 1 200 énigmes sont écrites, et celles déjà vues sur l'appareil ne reviennent pas tant qu'il en reste d'inédites. Aux niveaux pièges et expert, une partie est fabriquée par le programme, qui prend le relais quand le stock est épuisé.
 
 Les mots fléchés se jouent seul, en trois forces et deux autres formats (14 × 9 et une géante de 100 × 50), avec deux lettres à dévoiler au plus et une grille du jour. La partie en cours est gardée dans le navigateur.
 

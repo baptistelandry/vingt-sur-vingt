@@ -16,17 +16,25 @@ const URL_SITE = process.env.URL_SITE || "http://localhost:3000", [, , quoi, dos
       const a = await ouvre("Awa"), b = await ouvre("Léo", 390, 800); await a.click("#ongletEnigmes"); await b.click("#ongletEnigmes"); await large(b, "accueil énigmes"); await photo(a, "enigmes", true); await photo(b, "enigmes-mobile", true);
       const dites = {}; for (const p of [a, b]) p.on("response", async (r) => { if (r.url().endsWith("/api/questions")) dites[p === a ? "a" : "b"] = (await r.json()).qs; });
       const rep = (q) => ("nb" in q.libre ? String(q.libre.nb).replace(".", ",") : q.reponse);
-      // seul, niveau 3 : indice, erreur puis bonne réponse
-      await b.click('[data-enigme="3"]'); await b.click('[data-mode="1"]'); await b.click("#jouer"); await b.waitForSelector("text=Question 1/5"); await large(b, "énigme");
+      // entraînement : on sait tout de suite, on peut réessayer, pas de chronomètre
+      const encours = (p, i, n) => p.waitForSelector(`text=Question ${i}/${n}`), rien = async (p) => { assert.equal(await p.locator(".verdict, .suite.ok, .suite.non, #ecrit.juste, #ecrit.faux").count(), 0); assert.doesNotMatch(await p.textContent(".plateau"), /Cherchez encore|C'était|Raté|Bonne réponse|\d points/); };
+      await b.click('[data-enigme="3"]'); await b.click('[data-mode="0"]'); await b.waitForSelector("text=vous pouvez réessayer"); assert.ok(await b.isHidden(".reglesEnigme")); await b.click("#jouer"); await encours(b, 1, 5); await large(b, "énigme"); assert.equal(await b.locator(".temps").count(), 0);
       await b.fill("#reponse", "zzz"); await b.click("#valider"); await b.waitForSelector("text=Cherchez encore"); await b.click("#indice"); await b.waitForSelector(".indice"); await photo(b, "enigme-mobile", true);
-      await b.fill("#reponse", rep(dites.b[0])); await b.click("#valider"); await b.waitForSelector(".suite.ok"); await photo(b, "enigme-vue-mobile", true); await b.click("#suivante");
-      for (let i = 2; i <= 5; i++) { await b.waitForSelector(`text=Question ${i}/5`); await b.click("#passer"); await b.click("#suivante"); }
-      await b.waitForSelector(".recap"); assert.equal(await b.locator(".recap li").count(), 5); await b.waitForSelector("text=1 sur 5"); await photo(b, "enigme-fin", true); await b.click("#versAccueil, #logo"); if (await b.isVisible("#partir")) await b.click("#partir"); await b.waitForSelector("text=Trois niveaux très différents");
-      // à deux, niveau 1
+      await b.fill("#reponse", rep(dites.b[0])); await b.click("#valider"); await b.waitForSelector(".suite.ok"); await b.waitForSelector(".lecon h3"); await photo(b, "enigme-vue-mobile", true); await b.click("#suivante"); await encours(b, 2, 5); await b.click("#menu"); await b.click("#partir");
+      // seul : une seule réponse, aucune correction avant les résultats
+      await b.click('[data-mode="1"]'); assert.ok(await b.isVisible(".reglesEnigme")); await large(b, "règles"); await photo(b, "enigmes-regles", true); await b.click("#jouer"); await encours(b, 1, 5);
+      await b.fill("#reponse", "zzz"); await b.click("#valider"); await encours(b, 2, 5); await rien(b); await b.click("#indice"); await b.waitForSelector(".indice"); await b.fill("#reponse", rep(dites.b[1])); await b.click("#valider"); await encours(b, 3, 5); await rien(b);
+      for (let i = 3; i <= 5; i++) { await encours(b, i, 5); await b.click("#passer"); }
+      await b.waitForSelector(".recap"); assert.equal(await b.locator(".recap li").count(), 5); await b.waitForSelector("text=1 sur 5"); await b.waitForSelector("text=Votre réponse : zzz"); await photo(b, "enigme-fin", true); await b.click("#versAccueil, #logo"); if (await b.isVisible("#partir")) await b.click("#partir"); await b.waitForSelector("text=Trois niveaux très différents");
+      // à deux, niveau 1 : on passe à la suite quand tout le monde a répondu
       await a.click('[data-enigme="1"]'); await a.click('[data-mode="2"]'); await a.click("#jouer"); const code = await a.textContent(".code"); await b.fill("#code", code); await b.click("#rejoindre button"); await b.waitForSelector("text=Énigmes, niveau 1"); await photo(a, "enigme-salle", true);
-      await a.waitForSelector("#lancer:not([disabled])"); await a.click("#lancer"); await Promise.all([a, b].map((p) => p.waitForSelector("text=Question 1/10")));
-      await a.waitForTimeout(300); assert.equal(dites.a[0].q, dites.b[0].q); await a.fill("#reponse", rep(dites.a[0])); await a.click("#valider"); await b.click("#passer"); await a.waitForSelector(".suite.ok"); await a.waitForTimeout(500); await photo(a, "enigme-duo", true);
-      await a.click("#pret"); await b.click("#pret"); await a.waitForSelector("text=Question 2/10");
+      await a.waitForSelector("#lancer:not([disabled])"); await a.click("#lancer"); await Promise.all([a, b].map((p) => encours(p, 1, 10)));
+      await a.waitForTimeout(300); assert.equal(dites.a[0].q, dites.b[0].q);
+      for (let i = 1; i <= 10; i++) {
+        await Promise.all([encours(a, i, 10), encours(b, i, 10)]); await a.fill("#reponse", i % 2 ? rep(dites.a[i - 1]) : "zzz"); await a.click("#valider");
+        if (i === 1) { await a.waitForSelector("text=On attend les autres"); await rien(a); assert.ok(await a.isDisabled("#reponse")); await photo(a, "enigme-duo", true); } await b.click("#passer");
+      }
+      for (const p of [a, b]) await p.waitForSelector(".recap"); await a.waitForSelector("text=Vous gagnez la manche"); assert.equal(await a.locator(".recap li.ok").count(), 5); assert.equal(await b.locator(".recap li.ok").count(), 0); await photo(a, "enigme-duo-fin", true);
     },
     async fleches() {
       const a = await ouvre("Awa", 1200, 1000), b = await ouvre("Léo", 390, 800);
