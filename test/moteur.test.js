@@ -130,6 +130,18 @@ test("énigmes : trois niveaux, solution acceptée, mêmes énigmes pour tous", 
   }
   const l = (({ graine, t }) => M.manche(graine, 1, { enigme: 1, t }))(M.prepare(1, { enigme: 1 }, new Set())); assert.equal(new Set(l.map((q) => q.k)).size, 10);
 });
+test("énigmes : aucune répétition tant qu'il en reste d'inédites", () => {
+  const E = require("../questions/enigmes.js")({ alea: null, norme: M.norme, empreinte: M.empreinte }), mini = [0, 660, 390, 130];
+  for (const [n, manches] of [[1, 66], [2, 60], [3, 60]]) {
+    assert.ok(new Set(E.NIVEAUX[n].l.map((x) => M.norme(x.q))).size === E.NIVEAUX[n].l.length, "énoncé en double"); assert.ok(E.NIVEAUX[n].l.length >= mini[n]);
+    for (const x of E.NIVEAUX[n].l) assert.ok(x.q && x.i && x.e && x.r.every(Boolean) && !/undefined|\bnull\. /.test(x.q + x.i + x.e), x.q);
+    const vues = []; let trop = 0;
+    for (let p = 0; p < manches; p++) { const { graine, t } = M.prepare(1, { enigme: n }, vues); for (const q of M.manche(graine, 1, { enigme: n, t })) { if (vues.includes(q.k)) trop++; vues.push(q.k); } }
+    assert.equal(trop, 0, "niveau " + n);
+  }
+  // une fois le niveau 1 épuisé, on repart des plus anciennes
+  const tout = E.NIVEAUX[1].l.map((x) => M.empreinte("enigme:" + x.q)), { graine, t } = M.prepare(1, { enigme: 1 }, tout), ages = M.manche(graine, 1, { enigme: 1, t }).map((q) => tout.indexOf(q.k)); assert.ok(Math.max(...ages) < 40, ages.join());
+});
 test("énigmes : une courte phrase est acceptée, une autre réponse non", () => {
   const q = { q: "", libre: { ok: ["ombre"], non: [], souple: true } };
   for (const t of ["une ombre", "c'est mon ombre", "Ombre"]) assert.ok(M.juste(q, [t, 0]), t);

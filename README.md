@@ -8,7 +8,7 @@ Une question vaut de 0 à 100 points. Une erreur vaut 0. Une bonne réponse vaut
 
 Le mini-bac se joue de deux à dix : une lettre, de trois à douze thèmes choisis par l'hôte (les neuf catégories classiques et 54 thèmes à phrase libre, dans `public/minibac-regles.js`), et le premier qui remplit tout arrête la manche. Une réponse juste vaut 2 points si elle est unique, 1 si un autre joueur a la même, 0 si elle est fausse. Les mots clairement hors sujet sont refusés d'office (`outils/minibac-tri.txt`). Toute autre réponse compte, sauf si plus de la moitié des autres joueurs la contestent.
 
-Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Au niveau expert, la moitié des énigmes est fabriquée par le programme, qui vérifie qu'il n'existe qu'une seule solution.
+Les énigmes ont trois niveaux : devinettes (10 par manche), pièges (8) et expert (5). On y joue seul ou à plusieurs, avec un indice et plusieurs essais. Près de 1 200 énigmes sont écrites, et celles déjà vues sur l'appareil ne reviennent pas tant qu'il en reste d'inédites. Aux niveaux pièges et expert, une partie est fabriquée par le programme, qui prend le relais quand le stock est épuisé.
 
 Les mots fléchés se jouent seul, en trois forces et deux autres formats (14 × 9 et une géante de 100 × 50), avec deux lettres à dévoiler au plus et une grille du jour. La partie en cours est gardée dans le navigateur.
 
@@ -51,7 +51,7 @@ Le serveur fabrique les manches et envoie seulement vingt questions à la fois. 
 
 ## Autres fichiers
 
-- `questions/enigmes.js` : énigmes écrites à la main et générateurs d'énigmes logiques.
+- `questions/enigmes.js` : premières énigmes, choix d'une manche et générateurs d'énigmes logiques. `questions/enigmes/textes.js` et `mots.js` : la suite des énigmes, à compléter ici.
 - `public/fleches.js` et `grilles/fleches.json` : mots fléchés. Les grilles sont construites par `outils/fleches-dico.py` (définitions), `outils/fleches.cpp` et `outils/fleches-geante.cpp` (remplissage) et `outils/fleches.py` (assemblage).
 - `minibac.js`, `public/minibac.js` et `public/minibac-regles.js` : mini-bac, arbitré par le serveur. Les mots reconnus sont dans `banque/minibac/`, construits par `outils/minibac.py`.
 - `saison.js` : défi du jour, classement, ligues, série de jours, récompenses et face à face.

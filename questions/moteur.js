@@ -271,11 +271,12 @@ const Moteur = (() => {
   // jusqu'à trouver du neuf ; à défaut, on prend la question vue il y a le plus longtemps
   function prepare(niveau, opts, vues) {
     const graine = Math.random().toString(36).slice(2, 12), o = options(opts), rang = new Map([...vues].map((k, i) => [k, i])), pris = new Set(), fam = new Map();
-    const places = o.enigme ? Array(Regles.taille(o)).fill("enigme") : domaines(graine, niveau, o.cats);
+    if (o.enigme) return { graine, t: Enigmes.choisir(graine, o.enigme, rang) };
+    const places = domaines(graine, niveau, o.cats);
     const t = places.map((d, i) => {
       let mieux = null;
       for (let e = 0; e < 250; e++) {
-        const { k, fam: g } = o.enigme ? Enigmes.fabrique(graine, o.enigme, i, e) : fabrique(graine, niveau, o, d, i, e);
+        const { k, fam: g } = fabrique(graine, niveau, o, d, i, e);
         if (pris.has(k) || (g && e < 200 && (fam.get(g) || 0) >= (e < 40 ? 1 : e < 100 ? 2 : 4))) continue;
         const a = rang.has(k) ? rang.get(k) : -1;
         if (!mieux || a < mieux.a) mieux = { a, e, k, g };

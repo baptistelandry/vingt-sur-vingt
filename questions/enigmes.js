@@ -147,6 +147,33 @@ Combien de nombres entre 1 et 1 000 contiennent au moins une fois le chiffre 7 ?
 Un escargot est au fond d'un puits de 30 mètres. Le jour il monte de 5 mètres, la nuit il glisse de 3. Quel jour sort-il ?|#14|Le dernier jour, il ne glisse plus.|Il gagne 2 mètres par jour. Au matin du 14e jour, il est à 26 mètres et sort dans la journée.
 `);
 
+// Suite des énigmes, rangée par genre : `fam` sert à varier les genres dans une même manche.
+const Textes = require("./enigmes/textes.js"), Mots = require("./enigmes/mots.js");
+const champs = (t) => t.trim().split("\n").map((l) => l.split("|"));
+const nu = (s) => s.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[^a-z]/g, ""), trie = (s) => [...nu(s)].sort().join("");
+const suite = (t, fam) => lire(t).map((x) => ({ ...x, q: x.q.includes("?") ? x.q : x.q + " Que suis-je ?", e: x.e || x.i, fam: /comble/.test(x.q) ? "comble" : /la suite|vient ensuite/.test(x.q) ? "suite" : fam }));
+const syllabe = new Map(champs(Mots.SYLLABES));
+const charades = champs(Mots.CHARADES).map(([r, s, tout]) => {
+  const l = s.split("+"), rang = ["premier", "deuxième", "troisième"]; if (l.length === 2) rang[1] = "second";
+  return { q: l.map((x, i) => `Mon ${rang[i]} ${syllabe.get(x)}.`).join(" ") + ` Mon tout ${tout}.`, r: r.split(";"), i: `Mon premier est « ${l[0]} ».`, e: `${l.map((x) => `« ${x} »`).join(" + ")} : à l'oreille, on entend « ${r.split(";")[0]} ».`, fam: "charade" };
+});
+const doubles = champs(Mots.DOUBLES).map(([r, a, b]) => ({ q: `Un seul mot pour deux définitions : « ${a} » et « ${b} ». Lequel ?`, r: r.split(";"), i: `Il a ${nu(r.split(";")[0]).length} lettres et commence par « ${r[0].toUpperCase()} ».`, e: `Le mot « ${r.split(";")[0]} » a les deux sens.`, fam: "double" }));
+// ce qu'il faut faire pour passer du premier mot au second ; null si aucune consigne simple ne convient
+function consigne(a, b) {
+  const x = nu(a), y = nu(b), sans = (s, i) => s.slice(0, i) + s.slice(i + 1), mot = `« ${a} »`;
+  if (x === y) return null;
+  if (x.length === y.length) return [...x].filter((c, i) => c !== y[i]).length === 1 ? `Changez une seule lettre au mot ${mot}` : trie(a) === trie(b) ? `Mélangez toutes les lettres du mot ${mot}` : null;
+  const [p, g] = x.length < y.length ? [x, y] : [y, x], plus = p === x; if (g.length - p.length !== 1) return null;
+  const l = [...g].map((_, i) => sans(g, i));
+  if (l.includes(p)) return plus ? `Ajoutez une lettre au mot ${mot}, sans changer l'ordre des autres` : `Retirez une lettre au mot ${mot}, sans changer l'ordre des autres`;
+  return l.some((s) => trie(s) === trie(p)) ? (plus ? `Ajoutez une lettre au mot ${mot}, puis mélangez le tout` : `Retirez une lettre au mot ${mot}, puis mélangez les autres`) : null;
+}
+const lettres = champs(Mots.LETTRES).map(([m, d]) => { const [a, b] = m.split(">"); return { q: `${consigne(a, b)}. Définition : ${d}. Quel mot obtient-on ?`, r: [b], i: `Il commence par « ${b[0].toUpperCase()} ». Les accents ne comptent pas.`, e: `« ${a} » devient « ${b} ».`, fam: "lettres" }; });
+const TOUTES = [null,
+  [...DEVINETTES.map((x) => ({ ...x, fam: /^Mon premier/.test(x.q) ? "charade" : "" })), ...suite(Textes.DEVINETTES, ""), ...charades, ...lettres],
+  [...PIEGES.map((x) => ({ ...x, fam: /suite/.test(x.q) ? "suite" : "" })), ...suite(Textes.PIEGES, ""), ...doubles],
+  [...EXPERT.map((x) => ({ ...x, fam: /vient ensuite/.test(x.q) ? "suite" : "" })), ...suite(Textes.EXPERT, "")]];
+
 module.exports = ({ alea, norme, empreinte }) => {
   const P = ["Awa", "Léo", "Inès", "Tom", "Zoé", "Hugo", "Lina", "Malik", "Sara", "Paul"];
   const nb = (q, r, i, e) => ({ q, r: ["#" + r], i, e });
@@ -155,12 +182,36 @@ module.exports = ({ alea, norme, empreinte }) => {
     function bassecour(r) { const l = r.e(3, 12), p = r.e(3, 12), t = l + p; return nb(`Un enclos abrite des poules et des lapins : ${t} têtes et ${4 * l + 2 * p} pattes. Combien y a-t-il de lapins ?`, l, "Et si tous étaient des poules ?", `${t} poules auraient ${2 * t} pattes. Les ${2 * l} pattes de plus viennent de ${l} lapins, à deux pattes de plus chacun.`); },
     function ages(r) { const k = r.e(3, 5), f = r.e(3, 9), n = r.e(2, 6), p = k * f, a = p - f; if (a < 20 || a > 40 || f <= n) return null; return nb(`Une mère a ${a} ans de plus que sa fille. Dans ${n} ans, elle aura ${k} fois l'âge de sa fille. Quel âge a la fille aujourd'hui ?`, f - n, `Dans ${n} ans, l'écart vaudra ${k - 1} fois l'âge de la fille.`, `L'écart de ${a} ans vaut ${k - 1} fois l'âge de la fille dans ${n} ans, soit ${f} ans. Elle a donc ${f - n} ans.`); },
     function puits(r) { const m = r.e(3, 6), g = r.e(1, m - 1), j = r.e(5, 12), h = (j - 1) * (m - g) + m; return nb(`Un escargot est au fond d'un puits de ${h} mètres. Le jour il monte de ${m} mètres, la nuit il glisse de ${g}. Au bout de combien de jours sort-il ?`, j, "Le dernier jour, il sort avant de glisser.", `Après ${j - 1} jours et nuits, il est à ${(j - 1) * (m - g)} mètres. Le ${j}e jour, il monte de ${m} mètres et sort.`); },
+    function ecart(r) { const j = r.e(5, 30), d = r.e(2, 9), k = r.e(2, 4), a = j + d; return nb(`Deux cousins ont ${j + a} ans à eux deux, et ${d} ans d'écart. Quel âge aura l'aîné dans ${k} ans ?`, a + k, "Retirez l'écart, puis partagez en deux.", `Sans l'écart, ils auraient ${2 * j} ans à deux, soit ${j} ans chacun. L'aîné a donc ${a} ans, et ${a + k} dans ${k} ans.`); },
+    function pieces(r) { const n = r.e(6, 15), d = r.e(2, n - 2); return nb(`Une tirelire contient ${n} pièces, seulement de 1 € et de 2 €, pour ${n + d} € en tout. Combien y a-t-il de pièces de 2 € ?`, d, "Et si toutes valaient 1 € ?", `${n} pièces de 1 € feraient ${n} €. Les ${d} € de plus viennent de ${d} pièces de 2 €.`); },
+    function poteaux(r) { const n = r.e(5, 15), d = r.e(2, 9); return nb(`On plante des poteaux en ligne droite, un tous les ${d} mètres. Il y a ${(n - 1) * d} mètres du premier au dernier. Combien y a-t-il de poteaux ?`, n, "Il y a un poteau à chaque bout.", `${(n - 1) * d} ÷ ${d} = ${n - 1} intervalles, donc ${n} poteaux.`); },
+    function jours(r) { const J = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], j = r.e(0, 6), n = r.e(30, 300), f = J[(j + n) % 7]; if (n % 7 === 0) return null; return { q: `Nous sommes ${J[j]}. Quel jour serons-nous dans ${n} jours ?`, r: [f], i: "Retirez toutes les semaines entières.", e: `${n} jours font ${Math.floor(n / 7)} semaines et ${n % 7} jour${n % 7 > 1 ? "s" : ""} : ${f}.` }; },
+    function robinets(r) { const [a, b, t] = r.un([[3, 6, 2], [4, 12, 3], [6, 12, 4], [10, 15, 6], [5, 20, 4], [6, 30, 5], [12, 24, 8], [20, 30, 12], [7, 42, 6], [8, 24, 6], [9, 18, 6], [15, 30, 10]]), [x, y] = r.mix([a, b]); return nb(`Un robinet remplit une cuve en ${x} minutes, un autre en ${y} minutes. En combien de minutes la remplissent-ils ensemble ?`, t, "Quelle part de la cuve chacun remplit-il en une minute ?", `En ${a * b} minutes, ils rempliraient ${b} cuves et ${a} cuves, soit ${a + b}. Une seule cuve prend donc ${t} minutes.`); },
     function morceaux(r) { const a = r.e(3, 5), t = r.e(2, 6), b = r.e(6, 10); return nb(`Il faut ${(a - 1) * t} minutes pour couper une corde en ${a} morceaux. Combien de minutes pour la couper en ${b} morceaux, au même rythme ?`, (b - 1) * t, "Comptez les coupes.", `${a} morceaux demandent ${a - 1} coupes, soit ${t} minutes chacune. ${b} morceaux demandent ${b - 1} coupes : ${(b - 1) * t} minutes.`); },
   ];
   /* ---------- niveau 3 : énigmes fabriquées, dont l'unique solution est vérifiée ---------- */
   const perm = (l) => (l.length < 2 ? [l] : l.flatMap((x, i) => perm([...l.slice(0, i), ...l.slice(i + 1)]).map((p) => [x, ...p])));
   const P4 = perm([0, 1, 2, 3]), et = (l) => l.slice(0, -1).join(", ") + " et " + l.at(-1);
   const LOGIQUE = [
+    function restes(r) {
+      const m = r.un([[3, 4, 5], [3, 5, 7], [4, 5, 7], [2, 5, 9], [5, 7, 8], [4, 7, 9]]), M = m[0] * m[1] * m[2], x = r.e(12, M - 1), c = m.map((k) => x % k);
+      if (c.includes(0) || new Set(c).size === 1) return null;
+      return nb(`Je suis un nombre inférieur à ${M}. Si on me divise par ${m[0]}, il reste ${c[0]} ; par ${m[1]}, il reste ${c[1]} ; par ${m[2]}, il reste ${c[2]}. Qui suis-je ?`, x, `Écrivez les nombres qui donnent un reste de ${c[2]} par ${m[2]}, puis éliminez.`, m.map((k, i) => `${x} = ${k} × ${Math.floor(x / k)} + ${c[i]}`).join(" ; ") + ". C'est le seul en dessous de " + M + ".");
+    },
+    function course(r) {
+      const n = r.mix(P).slice(0, 5), pl = r.mix([0, 1, 2, 3, 4]), P5 = perm([0, 1, 2, 3, 4]), I = [];
+      for (let a = 0; a < 5; a++) { for (let b = 0; b < 5; b++) if (a !== b) { const d = pl[b] - pl[a];
+        if (d > 0) I.push({ t: `${n[a]} arrive avant ${n[b]}.`, f: (s) => s[a] < s[b] });
+        if (d === 2) I.push({ t: `Une seule personne arrive entre ${n[a]} et ${n[b]}.`, f: (s) => Math.abs(s[a] - s[b]) === 2 });
+        if (Math.abs(d) > 1 && a < b) I.push({ t: `${n[a]} et ${n[b]} n'arrivent pas l'un juste après l'autre.`, f: (s) => Math.abs(s[a] - s[b]) > 1 }); }
+        if (pl[a] > 0 && pl[a] < 4) I.push({ t: `${n[a]} n'arrive ni en tête ni en queue.`, f: (s) => s[a] > 0 && s[a] < 4 }); }
+      let reste = P5, pris = []; for (const x of r.mix(I)) { const s = reste.filter(x.f); if (s.length < reste.length) { reste = s; pris.push(x); } if (reste.length === 1) break; }
+      if (reste.length !== 1) return null;
+      for (let i = pris.length - 1; i >= 0; i--) { const l = pris.filter((_, j) => j !== i); if (P5.filter((s) => l.every((x) => x.f(s))).length === 1) pris.splice(i, 1); }
+      if (pris.length < 4) return null;
+      const k = r.e(0, 4), ordre = [0, 1, 2, 3, 4].map((p) => n[pl.indexOf(p)]);
+      return { q: `${et(n)} font une course, sans ex æquo. ${pris.map((x, i) => `(${i + 1}) ${x.t}`).join(" ")} Qui arrive en position ${k + 1} ?`, r: [ordre[k]], i: "Tracez cinq cases, de la première à la dernière place, et barrez ce qui est impossible.", e: `Dans l'ordre : ${ordre.join(", ")}.` };
+    },
     function menteurs(r) {
       const n = r.mix(P).slice(0, 4);
       for (let t = 0; t < 400; t++) {
@@ -208,15 +259,31 @@ module.exports = ({ alea, norme, empreinte }) => {
       return { q: `Un coffre s'ouvre avec trois chiffres différents. ${l.map(([t, v]) => `${t.join(" ")} : ${dire(v)}.`).join(" ")} Quel est le code ?`, r: [code.join("")], code: true, i: l.some((x) => x[1] === 0) ? "Commencez par barrer les chiffres de l'essai où rien n'est juste." : "Comparez les essais qui ont un chiffre en commun.", e: `Le code est ${code.join(" ")}. C'est le seul qui respecte tous les essais.` };
     },
   ];
-  const NIVEAUX = [null, { n: 10, duree: 45, l: DEVINETTES, g: [], part: 0 }, { n: 8, duree: 100, l: PIEGES, g: VARIABLES, part: 0.15 }, { n: 5, duree: 300, l: EXPERT, g: LOGIQUE, part: 0.5 }];
+  const NIVEAUX = [null, { n: 10, duree: 45, l: TOUTES[1], g: [], part: 0, max: { charade: 3, lettres: 3, comble: 1 } }, { n: 8, duree: 100, l: TOUTES[2], g: VARIABLES, part: 0.15, max: { double: 4, suite: 1 } }, { n: 5, duree: 300, l: TOUTES[3], g: LOGIQUE, part: 0.4, max: { suite: 1 } }];
   const maj = (s) => s[0].toUpperCase() + s.slice(1);
+  const cle = (x) => (x.k ||= empreinte("enigme:" + x.q)), GENERE = 10000;
+  // t = 0 : tirage au hasard selon la graine ; t de 1 à 9 999 : énigme écrite numéro t ; au-delà : énigme fabriquée
   function fabrique(graine, n, i, t) {
     const N = NIVEAUX[n], r = alea(`${graine}/enigme${n}/${i}/${t}`); let x = null, fam = "";
-    if (r() < N.part) for (let e = 0; e < 30 && !x; e++) { const f = r.un(N.g); x = f(r); if (x && x.r[0][0] === "#" && +x.r[0].slice(1) < 1) x = null; fam = f.name; }
-    if (!x) { x = r.un(N.l); fam = ""; }
+    if (t >= GENERE) for (let e = 0; e < 60 && !x; e++) { const f = r.un(N.g.length ? N.g : [() => null]); x = f(r); if (x && x.r[0][0] === "#" && +x.r[0].slice(1) < 1) x = null; fam = f.name; }
+    if (!x) { x = t > 0 && t <= N.l.length ? N.l[t - 1] : alea(`${graine}/enigme${n}`).mix(N.l)[i]; fam = x.fam; }
     const nombre = x.r[0][0] === "#", reponse = nombre ? x.r[0].slice(1).replace(/\B(?=(\d{3})+$)/g, "\u202f") : maj(x.r[0]);
     const libre = nombre ? { nb: +x.r[0].slice(1).replace(",", ".") } : { ok: [...new Set(x.r.map(norme))], non: [], souple: !x.code, code: !!x.code };
     return { d: "enigme", q: x.q, c: [reponse], bon: 0, reponse, k: empreinte("enigme:" + x.q), fam, theme: "", libre, indice: x.i, duree: N.duree, e: { court: x.e, detail: [x.e], autres: [], aussi: [] } };
   }
-  return { NIVEAUX, fabrique, nombre: (n) => NIVEAUX[n].n };
+  // Choisit une manche : d'abord des énigmes jamais vues, puis celles vues il y a le plus longtemps.
+  // `rang` : empreinte -> ancienneté (0 : la plus ancienne). Au plus une fois la même réponse par manche.
+  function choisir(graine, n, rang) {
+    const N = NIVEAUX[n], pris = new Set(), rep = new Set(), fam = {}, l = N.l.map((x, j) => ({ x, t: j + 1, a: rang.has(cle(x)) ? rang.get(cle(x)) : -1, h: Math.random() })).sort((a, b) => a.a - b.a || a.h - b.h);
+    return Array.from({ length: N.n }, (_, i) => {
+      // stock écrit épuisé : au lieu de répéter, on fabrique
+      const neuf = l.some((c) => c.a < 0 && !pris.has(c.t));
+      if (Math.random() < N.part || (N.g.length && !neuf)) for (let e = 0; e < 60; e++) { const t = GENERE + e, q = fabrique(graine, n, i, t); if (rang.has(q.k) || pris.has(q.k) || (e < 40 && fam[q.fam])) continue; pris.add(q.k); fam[q.fam] = 1; return t; }
+      const bon = (c, strict) => !pris.has(c.t) && (!neuf || c.a < 0) && (!strict || (!rep.has(norme(c.x.r[0])) && (fam[c.x.fam] || 0) < (N.max[c.x.fam] || 99)));
+      const c = l.find((c) => bon(c, true)) || l.find((c) => bon(c, false));
+      pris.add(c.t); if (c.x.r[0][0] !== "#") rep.add(norme(c.x.r[0])); fam[c.x.fam] = (fam[c.x.fam] || 0) + 1;
+      return c.t;
+    });
+  }
+  return { NIVEAUX, fabrique, choisir, nombre: (n) => NIVEAUX[n].n };
 };

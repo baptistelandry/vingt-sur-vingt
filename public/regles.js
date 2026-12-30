@@ -97,7 +97,7 @@ const Regles = (() => {
   function options(o) {
     const cats = TOUS.filter((d) => Array.isArray(o?.cats) && o.cats.includes(d));
     const enigme = [1, 2, 3].includes(o?.enigme) ? o.enigme : 0;
-    if (enigme) return { cats: TOUS, libre: true, enigme, t: Array.isArray(o.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
+    if (enigme) return { cats: TOUS, libre: true, enigme, t: Array.isArray(o.t) ? o.t.slice(0, NB).map((x) => Math.min(19999, Math.max(0, x | 0))) : [] };
     return { cats: cats.length ? cats : TOUS, libre: o?.libre === true, t: Array.isArray(o?.t) ? o.t.slice(0, NB).map((x) => Math.min(999, Math.max(0, x | 0))) : [] };
   }
   // De 0 à 100 : une erreur vaut 0. Une bonne réponse vaut 100 à l'instant où la question
@@ -123,7 +123,7 @@ const Regles = (() => {
   }
 
   // énigmes : nom, nombre par manche, temps, description
-  const ENIGMES = [null, ["Devinettes", 10, "45 secondes", "Des images et des charades. La réponse est un mot de tous les jours."], ["Pièges", 8, "1 minute 40", "La première idée est souvent fausse. Un peu de calcul, beaucoup d'attention."], ["Expert", 5, "5 minutes", "De la vraie logique : menteurs, maisons, codes, probabilités. Prenez un papier."]];
+  const ENIGMES = [null, ["Devinettes", 10, "45 secondes", "Des images, des charades et des jeux de lettres. La réponse est un mot de tous les jours."], ["Pièges", 8, "1 minute 40", "La première idée est souvent fausse. Des mots à double sens et un peu de calcul."], ["Expert", 5, "5 minutes", "De la vraie logique : menteurs, maisons, codes, probabilités. Prenez un papier."]];
   const taille = (o) => (o?.enigme ? ENIGMES[o.enigme][1] : NB);
   return { ENIGMES, taille, DOMAINES, NIVEAUX, NB, TOUS, options, points, juste, norme, distance, lireNombre, empreinte, LIGUES, ligue, CADRES };
 })();
