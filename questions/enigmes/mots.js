@@ -515,3 +515,198 @@ volant|le conducteur le tient|le joueur de badminton le frappe
 voix|elle sert à parler|elle se compte dans une élection
 zèbre|un cheval rayé|un “drôle de” personnage`;
 // Jeux de lettres : mot de départ > réponse ; variantes | définition. Le programme trouve seul s'il faut changer, ajouter, retirer ou mélanger.
+const LETTRES = `
+poule>boule|un objet parfaitement rond
+poire>foire|une fête avec des manèges
+loup>coup|ce que donne un boxeur
+pain>main|elle a cinq doigts
+pain>bain|on le prend dans une baignoire
+lapin>sapin|l'arbre de Noël
+sapin>satin|un tissu brillant
+matin>patin|il glisse sur la glace
+mouche>bouche|elle sert à manger
+mouche>douche|elle lave plus vite que le bain
+louche>souche|ce qui reste d'un arbre coupé
+route>voûte|un plafond arrondi
+rose>pose|ce que prend le modèle du peintre
+nuit>huit|un chiffre
+nuit>fuit|ce que fait un robinet abîmé
+carte>tarte|un dessert aux pommes
+tarte>tartre|il jaunit les dents
+ville>fille|le contraire de garçon
+fille>bille|une petite boule de verre pour la récréation
+lune>dune|une montagne de sable
+livre>givre|il blanchit le pare-brise en hiver
+livre>libre|le contraire de prisonnier
+livre>lièvre|il perd la course contre la tortue
+singe>linge|il sèche sur un fil
+singe>signe|un geste de la main
+chien>niche|la maison du chien
+chien>chine|un pays avec une grande muraille
+poisson>poison|il peut tuer
+poison>prison|on y enferme les voleurs
+dessert>désert|il est couvert de sable
+cousin>coussin|il est moelleux
+roue>rouge|la couleur des tomates
+gare>garde|elle surveille un château
+garde>grade|celui de colonel ou de capitaine
+marche>charme|un pouvoir de séduction
+arbre>marbre|une pierre lisse des statues
+ange>mange|l'ordre donné devant une assiette pleine
+ange>nage|une activité à la piscine
+image>magie|l'art de faire disparaître un lapin
+parc>carpe|un poisson d'étang muet
+crâne>carne|une viande très dure
+crâne>nacre|l'intérieur brillant d'un coquillage
+crâne>écran|celui de la télévision
+nacre>ancre|elle retient le bateau
+ancre>cancre|le dernier de la classe
+vache>cave|on y garde le vin
+cage>page|elle se tourne
+page>plage|on y pose sa serviette
+plage>plagie|ce que fait un copieur
+place>glace|elle fond au soleil
+glace>grâce|l'élégance d'une danseuse
+glace>lace|ce qu'on fait avec ses chaussures
+place>palace|un hôtel de grand luxe
+balle>salle|celle de bains a une douche
+balle>malle|un gros coffre de voyage
+balle>dalle|elle couvre la terrasse
+malle>maille|le tricot en est fait
+maille>paille|on boit avec
+paille>taille|elle se mesure
+taille>caille|un petit oiseau dodu
+canne>panne|elle arrête la voiture
+cane>canne|elle aide à marcher
+canard>canari|un petit oiseau jaune
+cape>carpe|un poisson d'étang
+rat>raté|le contraire de réussi
+rat>art|il s'expose au musée
+chat>achat|ce qu'on fait dans un magasin
+chat>char|un blindé
+char>chair|elle est sous la peau
+chaise>chaire|le professeur d'université en occupe une
+loup>loupe|elle grossit
+loupe>soupe|elle se mange à la cuillère
+soupe>coupe|le trophée du champion
+coupe>couple|deux amoureux
+couple>souple|le contraire de raide
+poupe>poupée|un jouet qui ressemble à un bébé
+croupe>coupe|le travail du coiffeur
+main>malin|le contraire de bête
+main>maïs|il éclate en pop-corn
+malin>matin|le début du jour
+marin>malin|rusé
+marin>mari|l'époux
+mari>rami|un jeu de cartes
+mari>maire|il marie les couples
+maire>marie|le prénom de la mère de Jésus
+maire>aimer|avoir un cœur qui bat
+mère>merle|un oiseau noir au bec jaune
+mère>mètre|cent centimètres
+père>perle|elle vient de l'huître
+perle>perte|le contraire de gain
+porte>poste|on y envoie des colis
+porte>portée|elle reçoit les notes de musique
+port>sport|on le pratique en baskets
+sport>spot|une lampe ou une publicité
+port>porc|il se roule dans la boue
+fort>forêt|elle est pleine d'arbres
+fort>mort|la fin de la vie
+sort>sorte|un synonyme d'espèce
+corde>code|il protège le téléphone
+code>coude|il se plie au milieu du bras
+coude>soude|ce que fait celui qui assemble du métal
+corne>borne|elle marque les kilomètres
+corne>cornet|il tient la glace
+nain>main|on l'agite pour dire au revoir
+rein>reine|elle porte une couronne
+rein>rien|le contraire de tout
+reine>renne|il tire le traîneau
+train>trait|il se trace à la règle
+train>grain|il est dans l'épi
+grain>graine|on la sème
+vin>vain|inutile
+vent>vente|ce que fait le commerçant
+vent>dent|la petite souris l'emporte
+vent>avent|la période avant Noël
+ver>vert|la couleur de la salade
+ver>rêve|il arrive en dormant
+verre>verrue|un petit bouton sur la main de la sorcière
+terre>serre|elle protège les tomates du froid
+terre>tertre|une petite butte
+tasse>casse|ce que fait un vase qui tombe
+casse>chasse|l'activité du dimanche en forêt
+chasse>chaise|on s'assoit dessus
+table>stable|il ne bouge pas
+table>étable|la maison des vaches
+sable>stable|le contraire de bancal
+sable>sabre|l'arme du samouraï ou du pirate
+sabre>arbres|une forêt en est pleine
+fable>faible|le contraire de fort
+fable>sable|il coule dans le sablier
+bras>bar|on y boit un verre
+gant>géant|un homme immense
+géant>gérant|il dirige un magasin
+roman>romain|César en était un
+maison>saison|il y en a quatre
+saison>raison|le contraire de tort
+raison>raisin|on en fait du vin
+crime>crème|elle est chantilly ou solaire
+prince>pince|le crabe en a deux
+pince>mince|le contraire de gros
+brise>bise|un petit baiser sur la joue
+brise>frise|une décoration en haut du mur
+frise>fraise|un fruit rouge
+fraise>braise|elle rougeoie dans le barbecue
+braise>baiser|un bisou
+cerise>crise|un moment très difficile
+crise>grise|la couleur de la souris, au féminin
+bateau>gâteau|on y plante des bougies
+gâteau>râteau|il ramasse les feuilles
+râteau>bateau|il flotte
+marteau>manteau|on le porte en hiver
+château>chapeau|il se porte sur la tête
+rideau>radeau|une embarcation de naufragé
+radeau>cadeau|il est sous le sapin
+cheval>chenal|un passage pour les bateaux
+cheveu>chevet|la lampe du lit y est posée
+aile>ail|il donne mauvaise haleine
+ail>rail|le train roule dessus
+aile>laie|la femelle du sanglier
+bol>vol|un délit
+bol>col|le haut de la chemise
+sol>sole|un poisson plat
+bulle>nulle|le contraire de géniale
+mule>mulet|le croisement d'un âne et d'une jument
+mule>meule|une grosse roue de fromage
+mûre>murer|fermer avec des briques
+pilote>pelote|une boule de laine
+robot>rabot|l'outil du menuisier
+rabot>sabot|la chaussure du cheval
+roche>poche|on y met son mouchoir
+poche>pioche|elle creuse la terre
+pioche>proche|le contraire de loin
+poche>porche|l'entrée couverte
+broche>brioche|elle est dorée et se mange au goûter
+tigre>titre|le nom du film
+lion>filon|le rêve du chercheur d'or
+lion>loin|le contraire de près
+lion>pion|une petite pièce des échecs
+ours>cours|une leçon
+ours>jours|la semaine en a sept
+ruse>russe|on le parle à Moscou
+ruse>sucre|il fond dans le café
+sucre>curés|ils disent la messe
+nager>range|ce qu'un parent dit devant une chambre en désordre
+ranger>danger|il est signalé par un panneau
+étoile>toile|l'araignée la tisse
+toile>voile|elle fait avancer le bateau
+voile>olive|on en tire de l'huile
+violet>violent|très brutal
+piano>pion|le surveillant du collège
+moto>mots|on les croise dans les journaux
+lente>tente|on y dort au camping
+tente>trente|trois fois dix
+fente>fiente|la crotte de pigeon`;
+module.exports = { SYLLABES, CHARADES, DOUBLES, LETTRES };
