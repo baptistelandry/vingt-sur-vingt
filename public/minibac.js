@@ -115,7 +115,7 @@ t53|Papi sans téléphone|tel`.split("\n").map((l) => { const [c, t, d] = l.spli
     }
     if (!attendu && m.e?.code !== code) return; // partie déjà quittée
     attendu = false; const avant = e; e = m.e; code = e.code; fin = performance.now() + e.reste;
-    if (e.phase === "lettre" && e.lettre && vues().at(-1) !== e.lettre) { moi.lettresVues = [...vues().filter((l) => l !== e.lettre), e.lettre].slice(-14); garde("moi", moi); }
+    if (e.phase === "lettre" && e.lettre && vues().at(-1) !== e.lettre) { moi.lettresVues = [...vues(), e.lettre].slice(-30); garde("moi", moi); }
     if (e.hote === e.moi && e.phase === "attente" && String(moi.themes) !== String(e.themes)) { moi.themes = e.themes; garde("moi", moi); } // retrouvés à la prochaine partie
     affiche(avant); apresEtat();
   }

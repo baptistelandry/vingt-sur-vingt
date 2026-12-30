@@ -78,15 +78,23 @@ test("mini-bac : la pause arrête le décompte, et « Paugba » vaut « Pogba »
 test("mini-bac : les lettres changent d'une partie à l'autre", async () => {
   const B = creer({ durees: { annonce: 5000, arret: 5, lecture: 50 } });
   const joueur = (i) => { const j = { pair: "p" + i, readyState: 1, send: () => {}, dit: (a, m) => B.recoit(j, { a, ...m }) }; return j; };
+  const communes = (a, b) => a.filter((l) => b.includes(l)).length, moyenne = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+  const avant = [], loin = [], deja = [];
   for (let k = 0; k < 40; k++) {
-    // le premier joueur a déjà eu cinq lettres ailleurs, le second cinq autres
-    const [a, b] = [joueur("a" + k), joueur("b" + k)], vues = [["A", "B", "C", "D", "E"], ["F", "G", "H", "I", "J"]];
+    // les deux joueurs ont eu des lettres différentes ailleurs, puis jouent douze parties de cinq lettres
+    const [a, b] = [joueur("a" + k), joueur("b" + k)], vues = [["A", "B", "C", "D"], ["F", "G", "H", "I"]], jeux = [];
     a.dit("cree", { n: "A", vues: vues[0] }); const s = [...B.parties.values()].at(-1); b.dit("entre", { code: s.code, n: "B", vues: vues[1] });
-    const suite = []; const joue = () => { a.dit("lancer"); suite.push(s.manche.lettre); clearTimeout(s.minuteur); s.phase = "fin"; s.manche = null; a.dit("encore"); };
-    for (let i = 0; i < 9; i++) joue();
-    assert.equal(new Set(suite).size, 9, suite.join("")); assert.ok(suite.every((l) => !vues.flat().includes(l)), suite.join(""));
-    joue(); assert.ok(suite.at(-1)); a.dit("sort"); b.dit("sort");
+    for (let i = 0; i < 12; i++) {
+      a.dit("lancer"); clearTimeout(s.minuteur);
+      while (s.phase !== "fin") { clearTimeout(s.minuteur); s.phase = "correction"; a.dit("pret"); b.dit("pret"); }
+      jeux.push([...s.tirees]); assert.equal(new Set(s.tirees).size, 5); a.dit("encore");
+    }
+    deja.push(communes(jeux[0], vues.flat())); jeux.forEach((j, i) => { if (i) avant.push(communes(j, jeux[i - 1])); for (const d of [2, 3, 4, 5]) if (i >= d) loin.push(communes(j, jeux[i - d])); });
+    a.dit("sort"); b.dit("sort");
   }
+  // presque rien de la partie précédente, et pas de groupes de lettres qui reviennent en boucle
+  assert.ok(moyenne(deja) < 0.6, "déjà vues : " + moyenne(deja)); assert.ok(moyenne(avant) < 0.5, "partie d'avant : " + moyenne(avant));
+  assert.ok(moyenne(loin) < 1.7, "plus loin : " + moyenne(loin)); assert.ok(loin.filter((x) => x >= 4).length / loin.length < 0.03, "groupes répétés");
   const [x, y] = [joueur("x"), joueur("y")]; x.dit("cree", { n: "X", vues: "pirate" }); const s = [...B.parties.values()].at(-1); y.dit("entre", { code: s.code, n: "Y", vues: [1, null, "ZZ"] }); x.dit("lancer"); assert.ok(ALPHABET.includes(s.manche.lettre)); clearTimeout(s.minuteur);
 });
 

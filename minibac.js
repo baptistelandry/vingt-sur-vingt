@@ -16,8 +16,9 @@ const NOMS = (() => {
 const HORS = Object.fromEntries(Object.entries(require("./banque/minibac/refus.json")).map(([c, l]) => [c, new Set(l.map((x) => forme(c, x)))])); // mots hors sujet, refusés d'office
 const CLASSIQUES = COLONNES.map(([c]) => c);
 const cle = (id, c) => id + "/" + c; // une réponse : un joueur et une colonne
-const MEMOIRE = 14; // lettres récentes à éviter
+const MEMOIRE = 30, RECENTES = 8; // lettres dont on se souvient, et celles à éviter tout de suite
 const ALPHABET = [..."ABCDEFGHIJLMNOPRSTV"]; // sans K, Q, U, W, X, Y, Z : trop peu de réponses possibles
+const RARES = [..."QUZ"]; // en plus, quand au moins la moitié des thèmes acceptent une phrase
 const propre = (s) => (typeof s === "string" ? s : "").replace(/[\p{C}]/gu, "").trim();
 const entier = (x, a, b) => Math.min(b, Math.max(a, Math.floor(+x) || a));
 
@@ -57,12 +58,16 @@ function creer({ alea = crypto.randomInt, durees = {} } = {}) {
   }
 
   /* ---------- déroulement ---------- */
-  // d'abord les lettres qu'aucun joueur n'a eues récemment, dans cette partie ou les précédentes ; sinon les plus anciennes
+  // un vrai tirage au sort, où les lettres toutes récentes d'un joueur n'ont presque aucune chance,
+  // et où deux lettres déjà sorties dans une même partie évitent de revenir ensemble
   function lettre(s) {
     const listes = [s.passees, ...la(s).map((j) => j.vues)], age = (l) => Math.min(...listes.map((x) => (x.includes(l) ? x.length - x.lastIndexOf(l) : 99)));
-    const reste = ALPHABET.filter((l) => !s.tirees.includes(l)).sort((a, b) => age(b) - age(a)), neuves = reste.filter((l) => age(l) === 99);
-    const choix = neuves.length ? neuves : reste.slice(0, 3), l = choix[alea(choix.length)];
-    s.tirees.push(l); s.passees = [...s.passees, l].slice(-MEMOIRE); s.phase = "lettre";
+    const voisines = (a, b) => listes.some((x) => x.some((l, i) => l === a && x.slice(Math.max(0, i - 4), i + 5).includes(b)));
+    const lettres = s.themes.filter(libre).length * 2 >= s.themes.length ? [...ALPHABET, ...RARES] : ALPHABET;
+    const reste = lettres.filter((l) => !s.tirees.includes(l)), poids = reste.map((l) => { const a = age(l); return Math.max(1, Math.round((a > RECENTES ? 10000 : a * a) * 0.35 ** s.tirees.filter((t) => voisines(l, t)).length)); });
+    let n = alea(poids.reduce((x, y) => x + y, 0)), k = 0; while (n >= poids[k]) n -= poids[k++];
+    const l = reste[k];
+    s.tirees.push(l); s.passees = [...s.passees, l].slice(-MEMOIRE); for (const j of la(s)) j.vues = [...j.vues, l].slice(-MEMOIRE); s.phase = "lettre";
     s.manche = { lettre: l, rep: new Map(la(s).map((j) => [j.id, Array(s.themes.length).fill("")])), contre: new Map(), prets: new Set(), pauses: new Set(), fini: null };
     minute(s, D.annonce, () => { s.phase = "jeu"; minute(s, s.temps * 1000, () => arrete(s, null)); diffuse(s); });
   }
